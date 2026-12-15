@@ -130,39 +130,6 @@ def prepare_environment_endpoint(payload: PrepareRequest) -> dict:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
-@app.post("/api/ai/explain")
-def ai_explain_endpoint(payload: AIExplainRequest) -> dict:
-    """Analyze sanitized installation and runtime logs using Groq AI."""
-    try:
-        return diagnose_run_with_groq(payload.run_id)
-    except WorkspaceNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-
-
-@app.get("/api/report/{run_id}")
-def get_final_report(run_id: str) -> dict:
-    """Assemble the final recovery report from persisted M3-M6 artifacts."""
-    import json
-    from docker_manager.environment_builder import _validate_run_id
-
-    try:
-        run_dir = _validate_run_id(run_id)
-    except WorkspaceNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-
-    def _load(name: str) -> dict | None:
-        p = run_dir / name
-        return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else None
-
-    return {
-        "run_id": run_id,
-        "analysis": _load("analysis.json"),
-        "prepare": _load("prepare.json"),
-        "execution": _load("execution.json"),
-        "diagnosis": _load("diagnosis.json"),
-    }
-
-
 @app.post("/api/execute")
 def execute_project_endpoint(payload: ExecuteRequest) -> dict:
     """Run the confirmed project command inside its prepared disposable container."""
