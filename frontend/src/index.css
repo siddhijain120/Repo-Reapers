@@ -2,53 +2,89 @@
 @tailwind components;
 @tailwind utilities;
 
+/* SUNLIGHT (LIGHT EDITION) */
 :root,
 html.light {
   color-scheme: light;
-  --bg-canvas: #ffffff;
-  --bg-header: #f6f8fa;
-  --bg-surface: #ffffff;
-  --bg-inset: #f6f8fa;
-  --bg-hover: #eaeef2;
-  --border-default: #d0d7de;
-  --border-subtle: #e5e9f0;
-  --text-primary: #1f2328;
-  --text-secondary: #59636e;
-  --text-muted: #6e7781;
-  --accent-blue: #0969da;
-  --accent-green: #1f883d;
-  --accent-green-hover: #1a7f37;
-  --accent-amber: #9a6700;
-  --accent-amber-bg: #fff8c5;
-  --accent-amber-border: #d4a72c66;
-  --accent-red: #cf222e;
-  --accent-red-bg: #ffebe9;
-  --accent-red-border: #ff818266;
-  --accent-tab: #fd8c73;
+
+  --bg-canvas: #f6f8f4;
+  --bg-sidebar: #eef2ea;
+  --bg-card: #ffffff;
+  --bg-inset: #f1f5ed;
+  --bg-hover: #e5ecdf;
+
+  --border-default: #d2dccd;
+  --border-subtle: #e3ebde;
+
+  --text-primary: #11160f;
+  --text-secondary: #3f4a3b;
+  --text-muted: #5e6a59;
+
+  /* High-contrast Lime/Olive accent for Sunlight */
+  --accent-lime: #4d7c0f;
+  --accent-lime-hover: #3f6212;
+  --accent-lime-text: #ffffff;
+  --accent-lime-soft: rgba(77, 124, 15, 0.12);
+  --accent-lime-border: rgba(77, 124, 15, 0.35);
+
+  --accent-info: #0369a1;
+  --accent-info-soft: rgba(3, 105, 161, 0.1);
+  --accent-info-border: rgba(3, 105, 161, 0.3);
+
+  --accent-amber: #a16207;
+  --accent-amber-soft: rgba(202, 138, 4, 0.12);
+  --accent-amber-border: rgba(202, 138, 4, 0.35);
+
+  --accent-red: #b91c1c;
+  --accent-red-soft: rgba(185, 28, 28, 0.1);
+  --accent-red-border: rgba(185, 28, 28, 0.32);
+
+  --diff-add-bg: rgba(77, 124, 15, 0.13);
+  --diff-add-text: #365314;
+  --diff-del-bg: rgba(185, 28, 28, 0.11);
+  --diff-del-text: #991b1b;
 }
 
+/* GRAPHITE & LIME (SUNDOWN / DARK EDITION) */
 html.dark {
   color-scheme: dark;
-  --bg-canvas: #0d1117;
-  --bg-header: #010409;
-  --bg-surface: #161b22;
-  --bg-inset: #0d1117;
-  --bg-hover: #21262d;
-  --border-default: #30363d;
-  --border-subtle: #21262d;
-  --text-primary: #e6edf3;
-  --text-secondary: #8b949e;
-  --text-muted: #6e7681;
-  --accent-blue: #2f81f7;
-  --accent-green: #238636;
-  --accent-green-hover: #2ea043;
-  --accent-amber: #e3b341;
-  --accent-amber-bg: rgba(210, 153, 34, 0.12);
-  --accent-amber-border: rgba(210, 153, 34, 0.4);
-  --accent-red: #ff7b72;
-  --accent-red-bg: rgba(248, 81, 73, 0.12);
-  --accent-red-border: rgba(248, 81, 73, 0.4);
-  --accent-tab: #f78166;
+
+  --bg-canvas: #0d100c;
+  --bg-sidebar: #111510;
+  --bg-card: #171c15;
+  --bg-inset: #10140f;
+  --bg-hover: #21281e;
+
+  --border-default: #2c3528;
+  --border-subtle: #20271d;
+
+  --text-primary: #f3f6f1;
+  --text-secondary: #cbd5c7;
+  --text-muted: #9ca3af;
+
+  /* Signature Lime Accent */
+  --accent-lime: #a6f236;
+  --accent-lime-hover: #b8f756;
+  --accent-lime-text: #0d100c;
+  --accent-lime-soft: rgba(166, 242, 54, 0.12);
+  --accent-lime-border: rgba(166, 242, 54, 0.36);
+
+  --accent-info: #60a5fa;
+  --accent-info-soft: rgba(96, 165, 250, 0.12);
+  --accent-info-border: rgba(96, 165, 250, 0.32);
+
+  --accent-amber: #fbbf24;
+  --accent-amber-soft: rgba(251, 191, 36, 0.12);
+  --accent-amber-border: rgba(251, 191, 36, 0.34);
+
+  --accent-red: #f87171;
+  --accent-red-soft: rgba(248, 113, 113, 0.12);
+  --accent-red-border: rgba(248, 113, 113, 0.34);
+
+  --diff-add-bg: rgba(166, 242, 54, 0.12);
+  --diff-add-text: #c4f86f;
+  --diff-del-bg: rgba(248, 113, 113, 0.14);
+  --diff-del-text: #fca5a5;
 }
 
 @layer base {

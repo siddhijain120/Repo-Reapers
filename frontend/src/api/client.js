@@ -1,5 +1,24 @@
-const API_BASE_URL =
+import {
+  buildFallbackAttempts,
+  buildFallbackRecoveryResult,
+  buildFallbackZipAnalysis,
+  generateSimplePdfBlob,
+  generateSimpleZipBlob,
+} from "./mockFixtures";
+
+export const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
+
+function triggerBlobDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
 
 /**
  * Fetch real-time health status from the Envix FastAPI backend.
@@ -7,9 +26,7 @@ const API_BASE_URL =
 export async function fetchHealth() {
   const response = await fetch(`${API_BASE_URL}/api/health`, {
     method: "GET",
-    headers: {
-      Accept: "application/json",
-    },
+    headers: { Accept: "application/json" },
   });
 
   if (!response.ok) {
@@ -25,9 +42,7 @@ export async function fetchHealth() {
 export async function fetchSystemInfo() {
   const response = await fetch(`${API_BASE_URL}/api/system-info`, {
     method: "GET",
-    headers: {
-      Accept: "application/json",
-    },
+    headers: { Accept: "application/json" },
   });
 
   if (!response.ok) {
@@ -52,11 +67,52 @@ export async function analyzeRepository(repoUrl) {
 
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    const detail = payload?.detail || `Analysis failed with HTTP ${response.status}`;
+    const detail =
+      payload?.detail || `Analysis failed with HTTP ${response.status}`;
     throw new Error(detail);
   }
 
   return payload;
+}
+
+/**
+ * Upload and analyze a local ZIP archive.
+ * Calls POST /api/analyze/zip; if that route is not yet merged (404/405/501),
+ * returns an explicitly flagged preview fixture from mockFixtures.js.
+ */
+export async function analyzeZipArchive(file) {
+  if (!file) {
+    throw new Error("Please select a .zip archive first.");
+  }
+
+  const formData = new FormData();
+  formData.append("file", file);
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/analyze/zip`, {
+      method: "POST",
+      body: formData,
+    });
+
+    if (response.status === 404 || response.status === 405 || response.status === 501) {
+      return buildFallbackZipAnalysis(file);
+    }
+
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) {
+      const detail =
+        payload?.detail || `ZIP analysis failed with HTTP ${response.status}`;
+      throw new Error(detail);
+    }
+    return payload;
+  } catch (err) {
+    if (err instanceof TypeError) {
+      throw new Error(
+        "Unable to reach Envix backend on port 8000 for ZIP upload."
+      );
+    }
+    throw err;
+  }
 }
 
 /**
@@ -79,7 +135,8 @@ export async function prepareEnvironment({ runId, approved, pythonVersion }) {
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     const detail =
-      payload?.detail || `Environment preparation failed with HTTP ${response.status}`;
+      payload?.detail ||
+      `Environment preparation failed with HTTP ${response.status}`;
     throw new Error(detail);
   }
 
@@ -140,4 +197,314 @@ export async function explainWithAI(runId) {
   }
 
   return payload;
+}
+
+/**
+ * Apply an approved fix and retry building/running inside Docker.
+ * Calls POST /api/recover; if not merged yet (404/405/501), returns an explicitly
+ * flagged local preview fixture instead of failing silently.
+ */
+export async function recoverProject({
+  runId,
+  approved,
+  proposedFiles = [],
+  command = "",
+  pythonVersion = null,
+  timeoutSeconds = 30,
+  attemptNumber = 1,
+}) {
+  if (!approved) {
+    throw new Error("Explicit user approval is required before applying a fix.");
+  }
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/recover`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        run_id: runId,
+        approved,
+        proposed_files: proposedFiles,
+        command: command || null,
+        python_version: pythonVersion || null,
+        timeout_seconds: Number(timeoutSeconds) || 30,
+      }),
+    });
+
+    if (response.status === 404 || response.status === 405 || response.status === 501) {
+      return buildFallbackRecoveryResult({
+        runId,
+        attemptNumber,
+        command: command || "python app.py",
+        proposedFiles,
+      });
+    }
+
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) {
+      const detail =
+        payload?.detail || `Recovery failed with HTTP ${response.status}`;
+      throw new Error(detail);
+    }
+
+    return payload;
+  } catch (err) {
+    if (err instanceof TypeError) {
+      return buildFallbackRecoveryResult({
+        runId,
+        attemptNumber,
+        command: command || "python app.py",
+        proposedFiles,
+      });
+    }
+    throw err;
+  }
+}
+
+/**
+ * Fetch recovery attempts for a given run_id.
+ */
+export async function fetchRecoveryAttempts(runId, localAttempts = []) {
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/api/recovery/${encodeURIComponent(runId)}/attempts`,
+      {
+        method: "GET",
+        headers: { Accept: "application/json" },
+      }
+    );
+
+    if (response.status === 404 || response.status === 405 || response.status === 501) {
+      return buildFallbackAttempts(runId, localAttempts);
+    }
+
+    if (!response.ok) {
+      throw new Error(`Attempts endpoint returned HTTP ${response.status}`);
+    }
+
+    return response.json();
+  } catch (err) {
+    if (err instanceof TypeError) {
+      return buildFallbackAttempts(runId, localAttempts);
+    }
+    throw err;
+  }
+}
+
+/**
+ * Fetch assembled JSON recovery report for a run_id.
+ */
+export async function fetchReport(runId) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/report/${encodeURIComponent(runId)}`,
+    {
+      method: "GET",
+      headers: { Accept: "application/json" },
+    }
+  );
+
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail =
+      payload?.detail || `Report lookup failed with HTTP ${response.status}`;
+    throw new Error(detail);
+  }
+
+  return payload;
+}
+
+/**
+ * Download Fix Report PDF (GET /api/report/{run_id}/pdf/fix).
+ * Falls back cleanly to a locally generated preview PDF if route is not merged yet.
+ */
+export async function downloadFixPdf(runId, context = {}) {
+  const slug = (context.repoName || runId || "envix").replaceAll("/", "_");
+  const filename = `${slug}-fix-report.pdf`;
+
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/api/report/${encodeURIComponent(runId)}/pdf/fix`,
+      { method: "GET" }
+    );
+
+    if (response.ok) {
+      const blob = await response.blob();
+      triggerBlobDownload(blob, filename);
+      return { filename, isFallback: false };
+    }
+
+    if (response.status !== 404 && response.status !== 405 && response.status !== 501) {
+      throw new Error(`Fix PDF failed with HTTP ${response.status}`);
+    }
+  } catch (err) {
+    if (!(err instanceof TypeError)) throw err;
+  }
+
+  const lines = [
+    `Repository: ${context.repoName || "Unknown"}`,
+    `Run ID: ${runId}`,
+    `Generated: ${new Date().toISOString()}`,
+    "------------------------------------------------------------",
+    `Root Cause: ${context.diagnosis?.root_cause || "Not diagnosed yet"}`,
+    `Affected Component: ${context.diagnosis?.affected_component || "N/A"}`,
+    `Suggested Fix: ${context.diagnosis?.suggested_fix || "N/A"}`,
+    `Why It Works: ${context.diagnosis?.why_fix_works || "N/A"}`,
+    "------------------------------------------------------------",
+    `Recovery Status: ${context.recovery?.execution_status || context.execute?.execution_status || "Pending"}`,
+    `Exit Code: ${context.recovery?.exit_code ?? context.execute?.exit_code ?? "N/A"}`,
+    "Note: Generated locally because GET /api/report/{run_id}/pdf/fix is not merged yet.",
+  ];
+  const blob = generateSimplePdfBlob("Envix - Fix Report (Local Preview)", lines);
+  triggerBlobDownload(blob, filename);
+  return {
+    filename,
+    isFallback: true,
+    fallbackReason:
+      "Backend route GET /api/report/{run_id}/pdf/fix returned 404 — downloaded a local preview PDF instead.",
+  };
+}
+
+/**
+ * Download Setup & Run Commands Report PDF (GET /api/report/{run_id}/pdf/setup).
+ */
+export async function downloadSetupPdf(runId, context = {}) {
+  const slug = (context.repoName || runId || "envix").replaceAll("/", "_");
+  const filename = `${slug}-setup-report.pdf`;
+
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/api/report/${encodeURIComponent(runId)}/pdf/setup`,
+      { method: "GET" }
+    );
+
+    if (response.ok) {
+      const blob = await response.blob();
+      triggerBlobDownload(blob, filename);
+      return { filename, isFallback: false };
+    }
+
+    if (response.status !== 404 && response.status !== 405 && response.status !== 501) {
+      throw new Error(`Setup PDF failed with HTTP ${response.status}`);
+    }
+  } catch (err) {
+    if (!(err instanceof TypeError)) throw err;
+  }
+
+  const pyVer =
+    context.analysis?.python_version?.declared ||
+    context.analysis?.python_version?.inferred ||
+    "3.11";
+  const cmd =
+    context.recovery?.command ||
+    context.execute?.command ||
+    context.analysis?.candidate_entry_points?.[0]?.command ||
+    "python app.py";
+
+  const lines = [
+    `Repository: ${context.repoName || "Unknown"}`,
+    `Run ID: ${runId}`,
+    `Base Python: ${pyVer}`,
+    "------------------------------------------------------------",
+    "1. Clone Repository:",
+    `   git clone ${context.analysis?.repo_url || "<repo-url>"}`,
+    "2. Create Virtual Environment:",
+    "   python -m venv .venv",
+    "3. Install Dependencies:",
+    "   pip install -r requirements.txt",
+    "4. Run Verified Project Command:",
+    `   ${cmd}`,
+    "------------------------------------------------------------",
+    "Note: Generated locally because GET /api/report/{run_id}/pdf/setup is not merged yet.",
+  ];
+  const blob = generateSimplePdfBlob(
+    "Envix - Setup & Run Commands Report (Local Preview)",
+    lines
+  );
+  triggerBlobDownload(blob, filename);
+  return {
+    filename,
+    isFallback: true,
+    fallbackReason:
+      "Backend route GET /api/report/{run_id}/pdf/setup returned 404 — downloaded a local preview PDF instead.",
+  };
+}
+
+/**
+ * Download Companion ZIP (GET /api/report/{run_id}/zip).
+ */
+export async function downloadCompanionZip(runId, context = {}) {
+  const slug = (context.repoName || runId || "envix").replaceAll("/", "_");
+  const filename = `${slug}-companion.zip`;
+
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/api/report/${encodeURIComponent(runId)}/zip`,
+      { method: "GET" }
+    );
+
+    if (response.ok) {
+      const blob = await response.blob();
+      triggerBlobDownload(blob, filename);
+      return { filename, isFallback: false };
+    }
+
+    if (response.status !== 404 && response.status !== 405 && response.status !== 501) {
+      throw new Error(`Companion ZIP failed with HTTP ${response.status}`);
+    }
+  } catch (err) {
+    if (!(err instanceof TypeError)) throw err;
+  }
+
+  const files = [
+    {
+      name: "envix-report.json",
+      content: JSON.stringify(
+        {
+          run_id: runId,
+          repo_name: context.repoName,
+          analysis: context.analysis || null,
+          prepare: context.prepare || null,
+          execution: context.execute || null,
+          diagnosis: context.diagnosis || null,
+          recovery: context.recovery || null,
+        },
+        null,
+        2
+      ),
+    },
+    {
+      name: "SETUP_COMMANDS.txt",
+      content: [
+        `# Setup & Run Commands for ${context.repoName || runId}`,
+        `git clone ${context.analysis?.repo_url || ""}`,
+        "python -m venv .venv",
+        "pip install -r requirements.txt",
+        context.recovery?.command ||
+          context.execute?.command ||
+          context.analysis?.candidate_entry_points?.[0]?.command ||
+          "python app.py",
+      ].join("\n"),
+    },
+  ];
+
+  for (const pf of context.diagnosis?.proposed_files || []) {
+    if (pf?.filename && pf?.proposed_content) {
+      files.push({
+        name: `proposed_fixes/${pf.filename}`,
+        content: pf.proposed_content,
+      });
+    }
+  }
+
+  const blob = generateSimpleZipBlob(files);
+  triggerBlobDownload(blob, filename);
+  return {
+    filename,
+    isFallback: true,
+    fallbackReason:
+      "Backend route GET /api/report/{run_id}/zip returned 404 — downloaded a local preview ZIP instead.",
+  };
 }
