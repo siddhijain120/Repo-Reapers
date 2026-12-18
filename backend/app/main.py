@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import platform
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
 from pydantic import BaseModel
 
 from agent.system_inspector import get_system_info
@@ -25,6 +26,11 @@ from docker_manager.environment_builder import (
     DockerUnavailableError,
     WorkspaceNotFoundError,
     prepare_and_install_environment,
+)
+from reports.generator import (
+    build_companion_zip,
+    build_fix_report_pdf,
+    build_setup_commands_pdf,
 )
 
 
@@ -179,3 +185,45 @@ def get_final_report(run_id: str) -> dict:
         "execution": _load("execution.json"),
         "diagnosis": _load("diagnosis.json"),
     }
+
+
+@app.get("/api/report/{run_id}/pdf/fix")
+def download_fix_report_pdf(run_id: str) -> Response:
+    """Download the sanitized Fix Report PDF."""
+    try:
+        pdf_bytes = build_fix_report_pdf(run_id)
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{run_id}-fix-report.pdf"'},
+        )
+    except WorkspaceNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.get("/api/report/{run_id}/pdf/setup")
+def download_setup_commands_pdf(run_id: str) -> Response:
+    """Download the Setup & Run Commands Report PDF."""
+    try:
+        pdf_bytes = build_setup_commands_pdf(run_id)
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{run_id}-setup-commands.pdf"'},
+        )
+    except WorkspaceNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.get("/api/report/{run_id}/zip")
+def download_companion_zip(run_id: str) -> Response:
+    """Download the Companion ZIP (Dockerfile, proposed fixes, local scripts, and PDFs)."""
+    try:
+        zip_bytes = build_companion_zip(run_id)
+        return Response(
+            content=zip_bytes,
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{run_id}-envix-bundle.zip"'},
+        )
+    except WorkspaceNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
