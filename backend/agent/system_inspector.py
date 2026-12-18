@@ -127,6 +127,41 @@ def _detect_docker_cli() -> dict[str, Any]:
     return {"installed": True, "version": None, "error": error}
 
 
+def _detect_node() -> dict[str, Any]:
+    """Detect Node.js runtime installation and version."""
+    node_path = shutil.which("node")
+    if not node_path:
+        return {
+            "installed": False,
+            "version": None,
+            "error": "node executable not found on PATH",
+        }
+
+    output, error = _run_version_command(node_path, ["--version"])
+    if output:
+        version = output.removeprefix("v").strip()
+        return {"installed": True, "version": version, "error": None}
+
+    return {"installed": True, "version": None, "error": error}
+
+
+def _detect_npm() -> dict[str, Any]:
+    """Detect npm CLI installation and version."""
+    npm_path = shutil.which("npm")
+    if not npm_path:
+        return {
+            "installed": False,
+            "version": None,
+            "error": "npm executable not found on PATH",
+        }
+
+    output, error = _run_version_command(npm_path, ["--version"])
+    if output:
+        return {"installed": True, "version": output.strip(), "error": None}
+
+    return {"installed": True, "version": None, "error": error}
+
+
 def _detect_docker_engine() -> dict[str, Any]:
     """Detect whether the Docker Engine daemon is reachable and its server version."""
     client = None
@@ -182,6 +217,8 @@ def get_system_info() -> dict[str, Any]:
             "executable": os.path.basename(sys.executable),
         },
         "git": _detect_git(),
+        "node": _detect_node(),
+        "npm": _detect_npm(),
         "docker_cli": _detect_docker_cli(),
         "docker_engine": _detect_docker_engine(),
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),

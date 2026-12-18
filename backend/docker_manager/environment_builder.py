@@ -18,7 +18,10 @@ import docker
 from docker.errors import DockerException
 
 from analyzer.repository_analyzer import WORKSPACE_ROOT
-from docker_manager.compatibility import select_install_command, select_python_image
+from docker_manager.compatibility import (
+    select_install_command,
+    select_runtime_image,
+)
 
 _RUN_ID_RE = re.compile(r"^[a-f0-9]{6,32}$")
 BUILD_TIMEOUT_SECONDS = 180
@@ -104,9 +107,15 @@ def prepare_and_install_environment(
         )
 
     analysis = json.loads(analysis_file.read_text(encoding="utf-8"))
-    python_selection = select_python_image(analysis, user_selected_version=python_version)
+    python_selection = select_runtime_image(analysis, user_selected_version=python_version)
     install_plan = select_install_command(analysis)
     selected_image = python_selection["image"]
+    env_context = {
+        "languages": analysis.get("languages") or [],
+        "system_dependencies": analysis.get("system_dependencies") or [],
+        "env_vars": analysis.get("env_vars") or [],
+        "external_services": analysis.get("external_services") or [],
+    }
 
     build_context_dir = run_dir / "build_context"
     prep_tag = f"envix-prep-{run_id}:latest"
@@ -125,7 +134,10 @@ def prepare_and_install_environment(
         ) from exc
 
     try:
-        _prepare_build_context(repo_dir, build_context_dir, selected_image)
+        generated_dockerfile = _prepare_build_context(repo_dir, build_context_dir, selected_image)
+        (run_dir / "Dockerfile.generated").write_text(
+            generated_dockerfile.read_text(encoding="utf-8"), encoding="utf-8"
+        )
         logs.append(f"[envix] Selected base image: {selected_image}")
         logs.append(f"[envix] {python_selection['disclosure']}")
         logs.append("[envix] Building isolated environment image (original repo untouched)...")
@@ -178,6 +190,7 @@ def prepare_and_install_environment(
                 "install_command": None,
                 "exit_code": 0,
                 "logs": "\n".join(logs),
+                "environment_context": env_context,
                 "error_details": None,
                 "image_id": prep_image.id,
             }
@@ -218,6 +231,7 @@ def prepare_and_install_environment(
                 "install_command": install_plan["command_display"],
                 "exit_code": exit_code,
                 "logs": "\n".join(logs),
+                "environment_context": env_context,
                 "error_details": None,
                 "image_id": final_image.id,
             }
