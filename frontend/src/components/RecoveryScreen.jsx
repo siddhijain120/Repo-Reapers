@@ -13,6 +13,7 @@ import { StatusBadge } from "./StatusBadge";
 
 export function RecoveryScreen({
   analysis,
+  prepareResult,
   recoveryResult,
   isRecovering,
   recoveryAttempts,
@@ -37,7 +38,9 @@ export function RecoveryScreen({
         ? "running"
         : recoveryResult
           ? "verified"
-          : "pending",
+          : executeResult
+            ? "verified"
+            : "pending",
     },
     {
       label: "Installing dependencies",
@@ -47,7 +50,11 @@ export function RecoveryScreen({
           ? recoveryResult.install_status === "failed"
             ? "failed"
             : "verified"
-          : "pending",
+          : prepareResult
+            ? prepareResult.dependency_installation_status === "failed"
+              ? "failed"
+              : "verified"
+            : "pending",
     },
     {
       label: "Running the project",

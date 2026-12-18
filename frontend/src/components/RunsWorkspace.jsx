@@ -8,28 +8,28 @@ import { SuggestedFixScreen } from "./SuggestedFixScreen";
 const STAGES = [
   {
     id: "progress",
-    label: "1. Progress",
-    hint: "Cloning or extracting your project and reading its config files safely (no code is run yet).",
+    label: "1. Scan Project",
+    hint: "Reading your project files to see what language, packages, and startup command it needs.",
   },
   {
     id: "diagnosis",
-    label: "2. Diagnosis & Sandbox",
-    hint: "Approve Docker package install and project execution, then ask Groq AI to explain any errors.",
+    label: "2. Test & Diagnose",
+    hint: "Test installing and running your project safely. If anything fails, AI explains why and prepares a fix.",
   },
   {
     id: "fix",
-    label: "3. Suggested Fix",
-    hint: "Review the exact line-by-line code change (green = added, red = removed) before approving a retry.",
+    label: "3. Review Fix",
+    hint: "Review the suggested change line by line before applying it—or skip straight to Verification if your project already passed.",
   },
   {
     id: "recovery",
-    label: "4. Recovery & Verify",
-    hint: "See whether the approved fix passed inside Docker (Exit Code 0 = Success, Exit Code 1 = Failed).",
+    label: "4. Verify Result",
+    hint: "See the real output and confirm whether your project runs cleanly without errors.",
   },
   {
     id: "reports",
-    label: "5. Reports",
-    hint: "Download your Fix Report PDF, Setup & Run Commands PDF, Companion ZIP, or JSON report.",
+    label: "5. Download Reports",
+    hint: "Download your Fix Report PDF, Setup & Run Commands PDF, or full setup bundle.",
   },
 ];
 
@@ -61,24 +61,38 @@ export function RunsWorkspace({
   onRejectFix,
   defaultOptions,
 }) {
+  const alreadyPassed = Boolean(
+    recoveryResult?.verified ||
+      recoveryResult?.exit_code === 0 ||
+      executeResult?.execution_status === "success"
+  );
+
   const isDone = (stageId) => {
     if (stageId === "progress") return Boolean(analysis);
-    if (stageId === "diagnosis") return Boolean(diagnosisResult);
-    if (stageId === "fix") return Boolean(recoveryResult);
-    if (stageId === "recovery") return Boolean(recoveryResult?.verified);
+    if (stageId === "diagnosis") {
+      return Boolean(diagnosisResult || alreadyPassed);
+    }
+    if (stageId === "fix") {
+      return Boolean(recoveryResult || alreadyPassed);
+    }
+    if (stageId === "recovery") return alreadyPassed;
     if (stageId === "reports") return Boolean(analysis);
     return false;
   };
 
+  const activeStageObj = STAGES.find((s) => s.id === runStage);
+
   return (
-    <div className="space-y-5">
-      {/* Clean Sub-stage Pill Bar */}
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-2">
+    <div className="space-y-4">
+      {/* Clean Stepper Bar */}
+      <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-2">
         {STAGES.map((stage) => {
           const active = runStage === stage.id;
           const done = isDone(stage.id);
           const spinning =
             (stage.id === "progress" && isAnalyzing) ||
+            (stage.id === "diagnosis" &&
+              (isPreparing || isExecuting || isDiagnosing)) ||
             (stage.id === "recovery" && isRecovering);
 
           return (
@@ -97,7 +111,9 @@ export function RunsWorkspace({
               ) : done ? (
                 <CheckCircle2
                   className={`h-3.5 w-3.5 ${
-                    active ? "text-[var(--accent-lime-text)]" : "text-[var(--accent-lime)]"
+                    active
+                      ? "text-[var(--accent-lime-text)]"
+                      : "text-[var(--accent-lime)]"
                   }`}
                 />
               ) : (
@@ -109,13 +125,14 @@ export function RunsWorkspace({
         })}
       </div>
 
-      {/* Plain-English Stage Guide */}
-      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
-        <strong className="text-[var(--text-primary)]">
-          {STAGES.find((s) => s.id === runStage)?.label}:
-        </strong>{" "}
-        {STAGES.find((s) => s.id === runStage)?.hint}
-      </div>
+      {activeStageObj && (
+        <p className="px-1 text-xs text-[var(--text-secondary)]">
+          <strong className="text-[var(--text-primary)]">
+            {activeStageObj.label}:
+          </strong>{" "}
+          {activeStageObj.hint}
+        </p>
+      )}
 
       {runStage === "progress" && (
         <AnalysisProgressScreen
@@ -145,6 +162,7 @@ export function RunsWorkspace({
           onDiagnose={onDiagnose}
           defaultOptions={defaultOptions}
           onGoToSuggestedFix={() => onSelectRunStage("fix")}
+          onGoToVerify={() => onSelectRunStage("recovery")}
           onGoToReports={() => onSelectRunStage("reports")}
         />
       )}
@@ -152,18 +170,23 @@ export function RunsWorkspace({
       {runStage === "fix" && (
         <SuggestedFixScreen
           analysis={analysis}
+          executeResult={executeResult}
           diagnosisResult={diagnosisResult}
           recoveryAttempts={recoveryAttempts}
           isRecovering={isRecovering}
           recoveryError={recoveryError}
           onApproveAndRetry={onApproveAndRetry}
           onRejectFix={onRejectFix}
+          onBackToDiagnosis={() => onSelectRunStage("diagnosis")}
+          onGoToVerify={() => onSelectRunStage("recovery")}
+          onGoToReports={() => onSelectRunStage("reports")}
         />
       )}
 
       {runStage === "recovery" && (
         <RecoveryScreen
           analysis={analysis}
+          prepareResult={prepareResult}
           recoveryResult={recoveryResult}
           isRecovering={isRecovering}
           recoveryAttempts={recoveryAttempts}

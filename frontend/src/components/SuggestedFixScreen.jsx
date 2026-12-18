@@ -12,12 +12,16 @@ import { StatusBadge } from "./StatusBadge";
 
 export function SuggestedFixScreen({
   analysis,
+  executeResult,
   diagnosisResult,
   recoveryAttempts,
   isRecovering,
   recoveryError,
   onApproveAndRetry,
   onRejectFix,
+  onBackToDiagnosis,
+  onGoToVerify,
+  onGoToReports,
 }) {
   const proposedFiles = diagnosisResult?.proposed_files || [];
   const [selectedFileIdx, setSelectedFileIdx] = useState(0);
@@ -44,10 +48,47 @@ export function SuggestedFixScreen({
   const attemptsExhausted = attemptsUsed >= maxAttempts;
 
   if (!diagnosisResult || proposedFiles.length === 0) {
+    const alreadyPassed = executeResult?.execution_status === "success";
     return (
-      <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-8 text-center text-xs text-[var(--text-muted)]">
-        No proposed file patches yet. Run <strong>Diagnose with Groq AI</strong>{" "}
-        on the Diagnosis tab first to review suggested diffs.
+      <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-8 text-center text-xs space-y-4">
+        <p className="text-sm font-semibold text-[var(--text-primary)]">
+          {alreadyPassed
+            ? "No fixes needed — your project already passed!"
+            : "No code fix has been generated yet."}
+        </p>
+        <p className="mx-auto max-w-md text-[var(--text-muted)]">
+          {alreadyPassed
+            ? "Your project installed and ran cleanly in Step 2. You can view the verified output or download your PDF reports."
+            : "Go to Step 2 (Test & Diagnose), run the project, and click Explain Error & Suggest Fix if anything fails."}
+        </p>
+        <div className="flex flex-wrap justify-center gap-2.5 pt-1">
+          {alreadyPassed ? (
+            <>
+              <button
+                type="button"
+                onClick={onGoToVerify}
+                className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] px-4 py-2 font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+              >
+                View Verification Result
+              </button>
+              <button
+                type="button"
+                onClick={onGoToReports}
+                className="rounded-xl bg-[var(--accent-lime)] px-4 py-2 font-semibold text-[var(--accent-lime-text)] hover:bg-[var(--accent-lime-hover)]"
+              >
+                Download Reports
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={onBackToDiagnosis}
+              className="rounded-xl bg-[var(--accent-lime)] px-4 py-2 font-semibold text-[var(--accent-lime-text)] hover:bg-[var(--accent-lime-hover)]"
+            >
+              Back to Step 2: Test &amp; Diagnose
+            </button>
+          )}
+        </div>
       </div>
     );
   }
