@@ -27,14 +27,6 @@ from docker_manager.environment_builder import (
     WorkspaceNotFoundError,
     prepare_and_install_environment,
 )
-<<<<<<< Updated upstream
-from reports.generator import (
-    build_companion_zip,
-    build_fix_report_pdf,
-    build_setup_commands_pdf,
-)
-
-=======
 from ai.recovery_orchestrator import (
     InvalidRecoveryPathError,
     RecoveryLimitExceededError,
@@ -42,7 +34,11 @@ from ai.recovery_orchestrator import (
     run_recovery_attempt,
 )
 from ai.schemas import RecoveryAttemptRequest
->>>>>>> Stashed changes
+from reports.generator import (
+    build_companion_zip,
+    build_fix_report_pdf,
+    build_setup_commands_pdf,
+)
 
 class AnalyzeRequest(BaseModel):
     """Request payload for repository analysis."""
@@ -196,8 +192,6 @@ def get_final_report(run_id: str) -> dict:
         "diagnosis": _load("diagnosis.json"),
     }
 
-<<<<<<< Updated upstream
-
 @app.get("/api/report/{run_id}/pdf/fix")
 def download_fix_report_pdf(run_id: str) -> Response:
     """Download the sanitized Fix Report PDF."""
@@ -238,7 +232,8 @@ def download_companion_zip(run_id: str) -> Response:
         )
     except WorkspaceNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-=======
+
+
 @app.post("/api/recover")
 def recover_environment_endpoint(payload: RecoveryAttemptRequest) -> dict:
     """Apply a user-approved file fix inside the working copy and re-run Docker verification."""
@@ -267,4 +262,3 @@ def get_recovery_attempts_endpoint(run_id: str) -> dict:
         return get_recovery_history(run_id)
     except WorkspaceNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
->>>>>>> Stashed changes
