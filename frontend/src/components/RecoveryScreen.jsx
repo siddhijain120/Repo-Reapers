@@ -18,6 +18,7 @@ export function RecoveryScreen({
   recoveryAttempts,
   executeResult,
   onViewReports,
+  onBackToDiagnosis,
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -173,7 +174,11 @@ export function RecoveryScreen({
                       : "text-[var(--accent-red)]"
                   }
                 >
-                  {activeResult?.exit_code ?? "—"}
+                  {activeResult?.exit_code === 0
+                    ? "0 (Success)"
+                    : activeResult?.exit_code !== undefined && activeResult?.exit_code !== null
+                      ? `${activeResult.exit_code} (Error)`
+                      : "—"}
                 </strong>
               </span>
               <span className="text-[var(--text-muted)]">
@@ -221,9 +226,20 @@ export function RecoveryScreen({
 
         {/* Footer CTA */}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
-          <span className="font-mono text-xs text-[var(--text-muted)]">
-            {analysis?.repo_name ? `Repository: ${analysis.repo_name}` : ""}
-          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            {onBackToDiagnosis && (
+              <button
+                type="button"
+                onClick={onBackToDiagnosis}
+                className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+              >
+                Back to Diagnosis
+              </button>
+            )}
+            <span className="font-mono text-xs text-[var(--text-muted)]">
+              {analysis?.repo_name ? `Repository: ${analysis.repo_name}` : ""}
+            </span>
+          </div>
           <button
             type="button"
             onClick={onViewReports}

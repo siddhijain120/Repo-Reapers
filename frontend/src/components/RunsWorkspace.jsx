@@ -6,11 +6,31 @@ import { ReportsScreen } from "./ReportsScreen";
 import { SuggestedFixScreen } from "./SuggestedFixScreen";
 
 const STAGES = [
-  { id: "progress", label: "1. Progress" },
-  { id: "diagnosis", label: "2. Diagnosis" },
-  { id: "fix", label: "3. Suggested Fix" },
-  { id: "recovery", label: "4. Recovery & Verify" },
-  { id: "reports", label: "5. Reports" },
+  {
+    id: "progress",
+    label: "1. Progress",
+    hint: "Cloning or extracting your project and reading its config files safely (no code is run yet).",
+  },
+  {
+    id: "diagnosis",
+    label: "2. Diagnosis & Sandbox",
+    hint: "Approve Docker package install and project execution, then ask Groq AI to explain any errors.",
+  },
+  {
+    id: "fix",
+    label: "3. Suggested Fix",
+    hint: "Review the exact line-by-line code change (green = added, red = removed) before approving a retry.",
+  },
+  {
+    id: "recovery",
+    label: "4. Recovery & Verify",
+    hint: "See whether the approved fix passed inside Docker (Exit Code 0 = Success, Exit Code 1 = Failed).",
+  },
+  {
+    id: "reports",
+    label: "5. Reports",
+    hint: "Download your Fix Report PDF, Setup & Run Commands PDF, Companion ZIP, or JSON report.",
+  },
 ];
 
 export function RunsWorkspace({
@@ -89,6 +109,14 @@ export function RunsWorkspace({
         })}
       </div>
 
+      {/* Plain-English Stage Guide */}
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-4 py-2.5 text-xs text-[var(--text-secondary)]">
+        <strong className="text-[var(--text-primary)]">
+          {STAGES.find((s) => s.id === runStage)?.label}:
+        </strong>{" "}
+        {STAGES.find((s) => s.id === runStage)?.hint}
+      </div>
+
       {runStage === "progress" && (
         <AnalysisProgressScreen
           isAnalyzing={isAnalyzing}
@@ -141,6 +169,7 @@ export function RunsWorkspace({
           recoveryAttempts={recoveryAttempts}
           executeResult={executeResult}
           onViewReports={() => onSelectRunStage("reports")}
+          onBackToDiagnosis={() => onSelectRunStage("diagnosis")}
         />
       )}
 

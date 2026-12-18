@@ -10,6 +10,13 @@ import {
 } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
 
+function formatExitLabel(exitCode, timedOut = false) {
+  if (timedOut || exitCode === null || exitCode === undefined) {
+    return "Timed Out";
+  }
+  return exitCode === 0 ? "Passed (Exit 0)" : `Failed (Exit ${exitCode})`;
+}
+
 function inferFramework(analysis) {
   if (analysis?.framework?.name) {
     return {
@@ -240,7 +247,7 @@ export function DiagnosisScreen({
                       ? "failed"
                       : "verified"
                   }
-                  label={`exit ${prepareResult.exit_code ?? "?"}`}
+                  label={formatExitLabel(prepareResult.exit_code)}
                 />
               )}
             </div>
@@ -296,7 +303,10 @@ export function DiagnosisScreen({
                       ? "verified"
                       : "failed"
                   }
-                  label={`exit ${executeResult.exit_code ?? "timeout"}`}
+                  label={formatExitLabel(
+                    executeResult.exit_code,
+                    executeResult.timed_out
+                  )}
                 />
               )}
             </div>
@@ -371,6 +381,74 @@ export function DiagnosisScreen({
               <p className="text-[var(--accent-red)]">{diagnosisError}</p>
             )}
           </div>
+
+          {/* Plain-English Next Step & Captured Logs */}
+          {(prepareResult || executeResult) && (
+            <div className="space-y-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] p-4">
+              {prepareResult?.dependency_installation_status === "failed" ||
+              (executeResult && executeResult.execution_status !== "success") ? (
+                <div className="rounded-lg border border-[var(--accent-amber-border)] bg-[var(--accent-amber-soft)] p-3 text-[var(--accent-amber)]">
+                  <strong>Error Caught (Exit Code 1 = Failure):</strong> Your
+                  project hit a real error inside Docker. Click{" "}
+                  <strong>Diagnose with Groq AI</strong> above to get a
+                  plain-English explanation and a downloadable fix.
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--accent-lime-border)] bg-[var(--accent-lime-soft)] p-3 text-[var(--text-primary)]">
+                  <span>
+                    <strong>Looking good (Exit Code 0 = Success)!</strong>{" "}
+                    {executeResult
+                      ? "Your project ran cleanly in Docker."
+                      : "Dependencies installed! Now run Step 2 above to test executing the project."}
+                  </span>
+                  {executeResult && (
+                    <button
+                      type="button"
+                      onClick={onGoToReports}
+                      className="rounded-lg bg-[var(--accent-lime)] px-3 py-1.5 font-semibold text-[var(--accent-lime-text)] hover:bg-[var(--accent-lime-hover)]"
+                    >
+                      View Reports
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {prepareResult?.logs && (
+                <details className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)] p-3">
+                  <summary className="cursor-pointer font-semibold text-[var(--text-primary)]">
+                    View Dependency Installation Logs ({formatExitLabel(prepareResult.exit_code)})
+                  </summary>
+                  <pre className="mt-2 max-h-44 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-[var(--text-secondary)]">
+                    {prepareResult.logs}
+                  </pre>
+                </details>
+              )}
+
+              {executeResult && (
+                <details open className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)] p-3">
+                  <summary className="cursor-pointer font-semibold text-[var(--text-primary)]">
+                    View Runtime Output ({formatExitLabel(executeResult.exit_code, executeResult.timed_out)})
+                  </summary>
+                  <div className="mt-2 space-y-2 font-mono text-[11px]">
+                    <div>
+                      <span className="text-[var(--accent-lime)]">STDOUT:</span>
+                      <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap text-[var(--text-primary)]">
+                        {executeResult.stdout || "(empty)"}
+                      </pre>
+                    </div>
+                    {executeResult.stderr && (
+                      <div>
+                        <span className="text-[var(--accent-red)]">STDERR:</span>
+                        <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap text-[var(--accent-red)]">
+                          {executeResult.stderr}
+                        </pre>
+                      </div>
+                    )}
+                  </div>
+                </details>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -393,7 +471,9 @@ export function DiagnosisScreen({
                 <StatusBadge status={pyStatus} />
               </div>
               <div className="mt-1.5 font-mono font-semibold text-[var(--text-primary)]">
-                Python {pyValue}
+                {analysis.languages?.length
+                  ? analysis.languages.join(", ")
+                  : `Python ${pyValue}`}
               </div>
             </div>
 
@@ -439,28 +519,28 @@ export function DiagnosisScreen({
           {/* Extra Insight Rows: system_dependencies, env_vars, external_services, ports */}
           <div className="space-y-3 text-xs">
             <InsightGroup
-              title="system_dependencies"
+              title="OS System Packages"
               items={sysDeps.map((d) => ({
                 label: typeof d === "string" ? d : d.name,
                 status: typeof d === "string" ? "detected" : d.status || "unknown",
               }))}
             />
             <InsightGroup
-              title="env_vars"
+              title="Environment Variables"
               items={envVars.map((v) => ({
                 label: typeof v === "string" ? v : v.name,
                 status: typeof v === "string" ? "detected" : v.status || "unknown",
               }))}
             />
             <InsightGroup
-              title="external_services"
+              title="External Services"
               items={extServices.map((s) => ({
                 label: typeof s === "string" ? s : s.name,
                 status: typeof s === "string" ? "detected" : s.status || "unknown",
               }))}
             />
             <InsightGroup
-              title="ports"
+              title="Network Ports"
               items={ports.map((p) => ({
                 label: typeof p === "string" ? p : String(p.port || p.name || "—"),
                 status: typeof p === "string" ? "inferred" : p.status || "unknown",

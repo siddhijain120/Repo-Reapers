@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 import platform
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import BaseModel
@@ -13,6 +13,7 @@ from analyzer.repository_analyzer import (
     InvalidRepositoryURLError,
     RepositoryCloneError,
     analyze_repository,
+    analyze_uploaded_zip,
 )
 from app.config import settings
 from docker_manager.docker_runner import (
@@ -118,6 +119,17 @@ def analyze_repo_endpoint(payload: AnalyzeRequest) -> dict:
     try:
         return analyze_repository(payload.repo_url)
     except InvalidRepositoryURLError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RepositoryCloneError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/analyze/zip")
+def analyze_zip_endpoint(file: UploadFile = File(...)) -> dict:
+    """Extract and statically analyze an uploaded project ZIP archive."""
+    try:
+        return analyze_uploaded_zip(file.file, file.filename or "project.zip")
+    except (InvalidRepositoryURLError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RepositoryCloneError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
