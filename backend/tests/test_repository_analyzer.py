@@ -1,6 +1,9 @@
-"""Tests for the Envix static GitHub repository analyzer and /api/analyze."""
+﻿"""Tests for the Envix static GitHub repository analyzer and /api/analyze."""
 
 import asyncio
+from io import BytesIO
+import json
+import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -103,3 +106,103 @@ def test_analyze_endpoint_rejects_invalid_url() -> None:
     response = asyncio.run(_post("/api/analyze", {"repo_url": "http://not-github.com/a/b"}))
     assert response.status_code == 400
     assert "detail" in response.json()
+
+
+def scan_zip(tmp_path, files):
+    upload = BytesIO()
+    with zipfile.ZipFile(upload, "w") as archive:
+        for path, content in files.items():
+            archive.writestr(path, content)
+    with patch.object(repository_analyzer, "WORKSPACE_ROOT", tmp_path):
+        result = repository_analyzer.analyze_uploaded_zip(upload)
+    saved = tmp_path / result["run_id"] / "analysis.json"
+    assert json.loads(saved.read_text(encoding="utf-8")) == result
+    return result
+
+
+def test_python_requirements(tmp_path):
+    result = scan_zip(tmp_path, {"requirements.txt": "fastapi==0.115.0", "app.py": ""})
+    assert result["languages"] == ["python"]
+    assert result["frameworks"] == ["fastapi"]
+    assert result["dependencies"][0]["specifier"] == "==0.115.0"
+
+
+def test_python_without_manifest(tmp_path):
+    result = scan_zip(tmp_path, {"run.py": "if __name__ == '__main__': pass"})
+    assert result["python_version"]["status"] == "unknown"
+    assert result["dependencies"] == []
+    assert result["candidate_entry_points"][0]["command"] == "python run.py"
+
+
+@pytest.mark.parametrize("lock,manager", [
+    ("package-lock.json", "npm"), ("yarn.lock", "yarn"), ("pnpm-lock.yaml", "pnpm"),
+])
+def test_javascript_lockfile(tmp_path, lock, manager):
+    result = scan_zip(tmp_path, {
+        lock: "", ".nvmrc": "20",
+        "package.json": json.dumps({
+            "engines": {"node": ">=18"}, "scripts": {"dev": "vite --port 5173"},
+            "dependencies": {"react": "*", "express": "*", "next": "*"},
+            "devDependencies": {"vite": "*"},
+        }),
+    })
+    assert result["languages"] == ["javascript"]
+    assert result["lockfiles"] == [{"source": lock, "manager": manager}]
+    assert {v["declared"] for v in result["node_versions"]} == {"20", ">=18"}
+    assert result["npm_scripts"][0]["name"] == "dev"
+    assert result["frameworks"] == ["express", "next", "react", "vite"]
+    assert result["ports"] == [5173]
+
+
+def test_mixed_project(tmp_path):
+    result = scan_zip(tmp_path, {
+        "api/app.py": 'import fastapi\nos.getenv("REDIS_URL")\nos.environ["MYSQL_HOST"]',
+        "web/app.js": "app.listen(8000); process.env.MONGO_URI",
+        "web/ui.tsx": "export default 1",
+        "setup.py": 'setup(install_requires=["psycopg2"])',
+        "Dockerfile": "RUN apt-get install -y gcc && echo done\nEXPOSE 8080",
+    })
+    assert set(result["languages"]) == {"javascript", "typescript", "python"}
+    assert result["system_dependencies"] == ["gcc", "libpq-dev"]
+    assert result["external_services"] == ["mongodb", "mysql", "postgres", "redis"]
+    assert result["ports"] == [8000, 8080]
+    assert result["env_vars"] == ["MONGO_URI", "MYSQL_HOST", "REDIS_URL"]
+    assert {"name": "libpq-dev", "source": "setup.py (AST)", "status": "inferred"} in (
+        result["evidence"]["system_dependencies"]
+    )
+
+
+def test_dotenv_names_only(tmp_path):
+    result = scan_zip(tmp_path, {
+        ".env": "TOKEN=secret-value", ".env.example": "export API_KEY=secret-value",
+    })
+    assert result["env_vars"] == ["API_KEY", "TOKEN"]
+    assert "secret-value" not in json.dumps(result)
+    root = tmp_path / result["run_id"] / "repo"
+    assert (root / ".env").read_bytes() == b"TOKEN=\n"
+
+
+@pytest.mark.parametrize("path", ["../bad", "..\\bad", "/bad", "C:/bad", "a/../../bad"])
+def test_zip_traversal(tmp_path, path):
+    with pytest.raises(ValueError, match="Unsafe ZIP path"):
+        scan_zip(tmp_path, {path: "bad"})
+    assert not list(tmp_path.iterdir())
+
+
+def test_zip_limits(tmp_path, monkeypatch):
+    monkeypatch.setattr(repository_analyzer, "MAX_FILE_COUNT", 1)
+    with pytest.raises(ValueError, match="Too many"):
+        scan_zip(tmp_path, {"a": "", "b": ""})
+    monkeypatch.setattr(repository_analyzer, "MAX_REPO_SIZE_BYTES", 1)
+    with pytest.raises(ValueError, match="size limit"):
+        scan_zip(tmp_path, {"a": "abc"})
+
+
+def test_zip_skips_links_and_ignored_folders(tmp_path):
+    link = zipfile.ZipInfo("link.py")
+    link.external_attr = 0o120777 << 16
+    files = {f"{name}/bad.py": "import flask" for name in repository_analyzer.SKIP}
+    files[link] = "../outside"
+    result = scan_zip(tmp_path, files)
+    assert result["python_files_count"] == 0
+    assert not list((tmp_path / result["run_id"] / "repo").iterdir())
