@@ -83,18 +83,18 @@ class UserAccount:
     permissions: tuple[str, ...]
 
 
-def _build_user_store() -> dict[str, UserAccount]:
-    admin_pw = os.getenv("ENVIX_ADMIN_PASSWORD", "").strip() or "admin-pass-123"
-    dev_pw = os.getenv("ENVIX_DEV_PASSWORD", "").strip() or "dev-pass-123"
-    viewer_pw = os.getenv("ENVIX_VIEWER_PASSWORD", "").strip() or "viewer-pass-123"
+_RESERVED_USERNAMES: tuple[str, ...] = ("admin", "developer", "viewer")
 
-    accounts = (
-        UserAccount(
-            username="admin",
-            role="admin",
-            display_name="Envix Admin",
-            password_hash=hash_password(admin_pw),
-            permissions=(
+
+def _build_user_store() -> dict[str, UserAccount]:
+    """Build built-in role accounts strictly from environment variables (no fallback passwords)."""
+    specs: tuple[tuple[str, Role, str, str, tuple[str, ...]], ...] = (
+        (
+            "admin",
+            "admin",
+            "Envix Admin",
+            "ENVIX_ADMIN_PASSWORD",
+            (
                 "read:all",
                 "repo:analyze",
                 "sandbox:prepare",
@@ -107,12 +107,12 @@ def _build_user_store() -> dict[str, UserAccount]:
                 "admin:purge",
             ),
         ),
-        UserAccount(
-            username="developer",
-            role="developer",
-            display_name="Envix Developer",
-            password_hash=hash_password(dev_pw),
-            permissions=(
+        (
+            "developer",
+            "developer",
+            "Envix Developer",
+            "ENVIX_DEV_PASSWORD",
+            (
                 "read:all",
                 "repo:analyze",
                 "sandbox:prepare",
@@ -121,19 +121,40 @@ def _build_user_store() -> dict[str, UserAccount]:
                 "export:bundle",
             ),
         ),
-        UserAccount(
-            username="viewer",
-            role="viewer",
-            display_name="Envix Viewer",
-            password_hash=hash_password(viewer_pw),
-            permissions=("read:all",),
+        (
+            "viewer",
+            "viewer",
+            "Envix Viewer",
+            "ENVIX_VIEWER_PASSWORD",
+            ("read:all",),
         ),
     )
-    return {acct.username: acct for acct in accounts}
+
+    store: dict[str, UserAccount] = {}
+    for username, role, display_name, env_var, perms in specs:
+        raw_pw = os.getenv(env_var, "").strip()
+        if not raw_pw:
+            continue
+        store[username] = UserAccount(
+            username=username,
+            role=role,
+            display_name=display_name,
+            password_hash=hash_password(raw_pw),
+            permissions=perms,
+        )
+    return store
 
 
-_USERS: dict[str, UserAccount] = _build_user_store()
+def reload_user_store() -> dict[str, UserAccount]:
+    """Reload built-in env-configured accounts (useful after env updates or in tests)."""
+    global _USERS
+    with _USER_STORE_LOCK:
+        _USERS = _build_user_store()
+        return _USERS
+
+
 _USER_STORE_LOCK = threading.Lock()
+_USERS: dict[str, UserAccount] = _build_user_store()
 
 _ROLE_PERMISSIONS: dict[Role, tuple[str, ...]] = {
     "viewer": ("read:all",),
@@ -218,8 +239,8 @@ def register_user(
 
     with _USER_STORE_LOCK:
         existing = _load_registered_users()
-        if cleaned in _USERS or cleaned in existing:
-            raise FileExistsError(f"Username '{cleaned}' is already registered.")
+        if cleaned in _RESERVED_USERNAMES or cleaned in _USERS or cleaned in existing:
+            raise FileExistsError(f"Username '{cleaned}' is reserved or already registered.")
 
         pw_hash = hash_password(password)
         display = (display_name or cleaned).strip()[:64] or cleaned

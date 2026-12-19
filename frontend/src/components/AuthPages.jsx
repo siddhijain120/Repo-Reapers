@@ -12,12 +12,6 @@ import {
 import { loginUser, registerUser } from "../api/client";
 import { EnvixLogo } from "./EnvixLogo";
 
-const BUILTIN_ROLE_PASSWORDS = {
-  developer: "dev-pass-123",
-  admin: "admin-pass-123",
-  viewer: "viewer-pass-123",
-};
-
 export function AuthPages({
   mode,
   onSwitchMode,
@@ -28,10 +22,10 @@ export function AuthPages({
 }) {
   const isRegister = mode === "register";
 
-  // Sign-In state
+  // Sign-In state (never pre-fill or hardcode passwords)
   const [selectedRoleOption, setSelectedRoleOption] = useState("developer");
   const [loginUsername, setLoginUsername] = useState("developer");
-  const [loginPassword, setLoginPassword] = useState(BUILTIN_ROLE_PASSWORDS.developer);
+  const [loginPassword, setLoginPassword] = useState("");
 
   // Register state
   const [regDisplayName, setRegDisplayName] = useState("");
@@ -45,12 +39,11 @@ export function AuthPages({
   const handleRoleDropdownChange = (value) => {
     setSelectedRoleOption(value);
     setError("");
+    setLoginPassword("");
     if (value === "custom") {
       setLoginUsername("");
-      setLoginPassword("");
     } else {
       setLoginUsername(value);
-      setLoginPassword(BUILTIN_ROLE_PASSWORDS[value] || "");
     }
   };
 
@@ -160,7 +153,7 @@ export function AuthPages({
             <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-muted)]">
               {isRegister
                 ? "Register a Developer or Viewer account. Passwords are salted & hashed with scrypt on the backend."
-                : "Select a role from the dropdown or sign in with a registered username."}
+                : "Select a role from the dropdown (configured via backend/.env) or sign in with a registered username."}
             </p>
           </div>
 
@@ -315,7 +308,7 @@ export function AuthPages({
                       type="password"
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
-                      placeholder="••••••••"
+                      placeholder="Enter configured password"
                       className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] py-2 pl-9 pr-3 font-mono text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-lime)] focus:outline-none"
                     />
                   </div>
@@ -346,9 +339,8 @@ export function AuthPages({
 
           <div className="mt-5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-3 text-[11px] leading-relaxed text-[var(--text-muted)]">
             <strong className="text-[var(--text-secondary)]">RBAC &amp; Token Security:</strong>{" "}
-            Tokens are signed server-side and stored only in{" "}
-            <code className="font-mono">sessionStorage</code>. Wrong-role actions
-            return <code className="font-mono">403</code> and are recorded in the audit log.
+            Built-in role passwords are read only from <code className="font-mono">backend/.env</code> (no
+            hardcoded fallback passwords). Tokens are kept in <code className="font-mono">sessionStorage</code>.
           </div>
 
           <div className="mt-5 text-center text-xs text-[var(--text-muted)]">

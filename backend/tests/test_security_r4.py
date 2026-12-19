@@ -67,13 +67,13 @@ def test_login_and_rbac_returns_403_for_wrong_role(tmp_path: Path) -> None:
     assert bad_login.status_code == 401
 
     dev_login = asyncio.run(
-        _req("POST", "/api/auth/login", json_body={"username": "developer", "password": "dev-pass-123"})
+        _req("POST", "/api/auth/login", json_body={"username": "developer", "password": "test-dev-secret-pw"})
     )
     admin_login = asyncio.run(
-        _req("POST", "/api/auth/login", json_body={"username": "admin", "password": "admin-pass-123"})
+        _req("POST", "/api/auth/login", json_body={"username": "admin", "password": "test-admin-secret-pw"})
     )
     viewer_login = asyncio.run(
-        _req("POST", "/api/auth/login", json_body={"username": "viewer", "password": "viewer-pass-123"})
+        _req("POST", "/api/auth/login", json_body={"username": "viewer", "password": "test-viewer-secret-pw"})
     )
     assert dev_login.status_code == 200
     assert admin_login.status_code == 200
@@ -203,6 +203,37 @@ def test_register_creates_hashed_user_and_blocks_admin_self_signup() -> None:
     token = login_res.json()["access_token"]
     assert asyncio.run(_req("GET", "/api/admin/audit", token=token)).status_code == 403
     assert asyncio.run(_req("GET", "/api/history", token=token)).status_code == 200
+
+
+def test_missing_env_credentials_have_no_fallback_passwords(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("ENVIX_ADMIN_PASSWORD", raising=False)
+    monkeypatch.delenv("ENVIX_DEV_PASSWORD", raising=False)
+    monkeypatch.delenv("ENVIX_VIEWER_PASSWORD", raising=False)
+    store = security.reload_user_store()
+
+    assert store == {}
+    for uname, predictable_pw in (
+        ("admin", "admin-pass-123"),
+        ("developer", "dev-pass-123"),
+        ("viewer", "viewer-pass-123"),
+    ):
+        res = asyncio.run(
+            _req("POST", "/api/auth/login", json_body={"username": uname, "password": predictable_pw})
+        )
+        assert res.status_code == 401
+
+    # Self-registering as reserved built-in usernames must also stay blocked
+    for reserved in ("admin", "developer", "viewer"):
+        reg = asyncio.run(
+            _req(
+                "POST",
+                "/api/auth/register",
+                json_body={"username": reserved, "password": "newpassword123", "role": "developer"},
+            )
+        )
+        assert reg.status_code == 409
 
 
 def test_sandbox_isolates_dotenv_no_host_mounts_and_resource_limits(tmp_path: Path) -> None:
