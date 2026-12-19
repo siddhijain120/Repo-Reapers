@@ -160,6 +160,77 @@ export default function App() {
     setHistory(upsertRunHistory(patch));
   }, []);
 
+  const runAutomatedPipeline = useCallback(
+    async (data, options) => {
+      if (!data?.run_id || !options?.sandboxApproved) {
+        if (preferences.autoAdvance) {
+          setTimeout(() => setRunStage("diagnosis"), 450);
+        }
+        return;
+      }
+
+      try {
+        setIsPreparing(true);
+        const prep = await prepareEnvironment({
+          runId: data.run_id,
+          approved: true,
+          pythonVersion: options?.pythonVersion || null,
+        });
+        setPrepareResult(prep);
+        setIsPreparing(false);
+
+        let exec = null;
+        if (prep?.dependency_installation_status !== "failed") {
+          setIsExecuting(true);
+          const cmd =
+            data.candidate_entry_points?.[0]?.command || "python app.py";
+          exec = await executeProject({
+            runId: data.run_id,
+            command: cmd,
+            approved: true,
+            timeoutSeconds: options?.timeoutSeconds || 30,
+          });
+          setExecuteResult(exec);
+          setIsExecuting(false);
+        }
+
+        const hasFailure =
+          prep?.dependency_installation_status === "failed" ||
+          (exec && exec.execution_status !== "success");
+
+        if (hasFailure) {
+          setIsDiagnosing(true);
+          const diag = await explainWithAI(data.run_id);
+          setDiagnosisResult(diag);
+          setIsDiagnosing(false);
+
+          if (diag?.proposed_files?.length > 0) {
+            setRunStage("fix");
+            return;
+          }
+          setRunStage("reports");
+          return;
+        }
+
+        recordRunInHistory({
+          runId: data.run_id,
+          result: "Verified",
+          resultStatus: "verified",
+        });
+        setRunStage("reports");
+      } catch (err) {
+        setIsPreparing(false);
+        setIsExecuting(false);
+        setIsDiagnosing(false);
+        setPrepareError(
+          err instanceof Error ? err.message : "Automated sandbox check failed"
+        );
+        setRunStage("diagnosis");
+      }
+    },
+    [preferences.autoAdvance, recordRunInHistory]
+  );
+
   const handleAnalyzeRepo = useCallback(
     async (repoUrl, options) => {
       setDemoMode(false);
@@ -185,18 +256,16 @@ export default function App() {
           runOn: new Date().toISOString(),
           isDemo: false,
         });
-        if (preferences.autoAdvance) {
-          setTimeout(() => setRunStage("diagnosis"), 550);
-        }
+        setIsAnalyzing(false);
+        await runAutomatedPipeline(data, options);
       } catch (err) {
         setAnalysisError(
           err instanceof Error ? err.message : "Repository analysis failed"
         );
-      } finally {
         setIsAnalyzing(false);
       }
     },
-    [preferences, recordRunInHistory, resetRunState]
+    [preferences, recordRunInHistory, resetRunState, runAutomatedPipeline]
   );
 
   const handleAnalyzeZip = useCallback(
@@ -224,18 +293,16 @@ export default function App() {
           runOn: new Date().toISOString(),
           isDemo: false,
         });
-        if (preferences.autoAdvance) {
-          setTimeout(() => setRunStage("diagnosis"), 550);
-        }
+        setIsAnalyzing(false);
+        await runAutomatedPipeline(data, options);
       } catch (err) {
         setAnalysisError(
           err instanceof Error ? err.message : "ZIP analysis failed"
         );
-      } finally {
         setIsAnalyzing(false);
       }
     },
-    [preferences, recordRunInHistory, resetRunState]
+    [preferences, recordRunInHistory, resetRunState, runAutomatedPipeline]
   );
 
   const handlePrepare = useCallback(
@@ -359,13 +426,14 @@ export default function App() {
         recordRunInHistory({
           runId: analysisResult.run_id,
           repository: analysisResult.repo_name,
-          result: res.verified ? "Verified" : "Retry Failed",
-          resultStatus: res.verified ? "verified" : "failed",
+          result: res.verified ? "Verified" : "Report Ready",
+          resultStatus: res.verified ? "verified" : "inferred",
           attempts: `${updatedAttempts.length}/3`,
           duration: `${res.duration_seconds ?? 2.3}s`,
           runOn: new Date().toISOString(),
           isDemo: Boolean(demoMode),
         });
+        setRunStage("reports");
       } catch (err) {
         setRecoveryError(
           err instanceof Error ? err.message : "Recovery failed"
@@ -464,7 +532,7 @@ export default function App() {
     runs: {
       title: analysisResult ? analysisResult.repo_name : "Active Run",
       subtitle: analysisResult
-        ? `Run ${analysisResult.run_id} • Approval-gated Docker recovery`
+        ? "Guided environment check, AI diagnosis, and verified recovery"
         : "Start a new analysis to inspect, diagnose, and recover a project",
     },
     history: {
@@ -502,9 +570,12 @@ export default function App() {
           subtitle={currentMeta.subtitle}
           theme={theme}
           onToggleTheme={toggleTheme}
-          healthState={healthState}
-          systemInfoState={systemInfoState}
-          onRefresh={checkBackendHealth}
+          hasActiveRun={Boolean(analysisResult)}
+          onNewAnalysis={() => setActiveNav("new-analysis")}
+          onOpenReports={() => {
+            setActiveNav("runs");
+            setRunStage("reports");
+          }}
           onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
           demoMode={demoMode}
           onExitDemo={handleExitDemo}

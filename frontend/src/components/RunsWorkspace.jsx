@@ -1,5 +1,6 @@
 import { CheckCircle2, Circle, Loader2 } from "lucide-react";
 import { AnalysisProgressScreen } from "./AnalysisProgressScreen";
+import { AskEnvixChat } from "./AskEnvixChat";
 import { DiagnosisScreen } from "./DiagnosisScreen";
 import { RecoveryScreen } from "./RecoveryScreen";
 import { ReportsScreen } from "./ReportsScreen";
@@ -76,7 +77,7 @@ export function RunsWorkspace({
       return Boolean(recoveryResult || alreadyPassed);
     }
     if (stageId === "recovery") return alreadyPassed;
-    if (stageId === "reports") return Boolean(analysis);
+    if (stageId === "reports") return alreadyPassed;
     return false;
   };
 
@@ -137,6 +138,9 @@ export function RunsWorkspace({
       {runStage === "progress" && (
         <AnalysisProgressScreen
           isAnalyzing={isAnalyzing}
+          isPreparing={isPreparing}
+          isExecuting={isExecuting}
+          isDiagnosing={isDiagnosing}
           analysis={analysis}
           analysisError={analysisError}
           sourceType={sourceType}
@@ -206,6 +210,14 @@ export function RunsWorkspace({
           recoveryAttempts={recoveryAttempts}
         />
       )}
+
+      <AskEnvixChat
+        analysis={analysis}
+        prepareResult={prepareResult}
+        executeResult={executeResult}
+        diagnosisResult={diagnosisResult}
+        recoveryAttempts={recoveryAttempts}
+      />
     </div>
   );
 }

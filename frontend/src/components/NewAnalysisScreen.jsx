@@ -38,6 +38,8 @@ export function NewAnalysisScreen({
   const [zipFile, setZipFile] = useState(null);
   const [dragActive, setDragActive] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [sandboxApproved, setSandboxApproved] = useState(true);
+  const [clientError, setClientError] = useState("");
 
   const [pythonVersion, setPythonVersion] = useState(
     defaultOptions?.defaultPythonVersion || ""
@@ -53,12 +55,26 @@ export function NewAnalysisScreen({
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const options = { pythonVersion, nodeVersion, timeoutSeconds };
+    setClientError("");
+    const options = { pythonVersion, nodeVersion, timeoutSeconds, sandboxApproved };
     if (sourceTab === "github") {
-      if (!repoUrl.trim()) return;
-      onAnalyzeRepo(repoUrl.trim(), options);
+      const trimmed = repoUrl.trim();
+      if (!trimmed) {
+        setClientError("Please paste a public GitHub repository URL first.");
+        return;
+      }
+      if (!/^https:\/\/github\.com\/[^/\s]+\/[^/\s]+/i.test(trimmed)) {
+        setClientError(
+          "Please enter a valid public GitHub URL like https://github.com/owner/repo"
+        );
+        return;
+      }
+      onAnalyzeRepo(trimmed, options);
     } else {
-      if (!zipFile) return;
+      if (!zipFile) {
+        setClientError("Please select or drop a .zip archive first.");
+        return;
+      }
       onAnalyzeZip(zipFile, options);
     }
   };
@@ -68,7 +84,10 @@ export function NewAnalysisScreen({
     setDragActive(false);
     const dropped = e.dataTransfer?.files?.[0];
     if (dropped && dropped.name.toLowerCase().endsWith(".zip")) {
+      setClientError("");
       setZipFile(dropped);
+    } else if (dropped) {
+      setClientError("Only .zip archives are supported for file upload.");
     }
   };
 
@@ -77,16 +96,23 @@ export function NewAnalysisScreen({
       <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-6 sm:p-7">
         <div className="mb-6">
           <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--accent-lime)]">
-            New Environment Analysis
+            Start Here • Safe Project Recovery
           </span>
           <h2 className="mt-1 text-xl font-bold text-[var(--text-primary)]">
-            Import a project to inspect &amp; recover
+            Paste a GitHub repo or upload a ZIP to fix &amp; run it
           </h2>
           <p className="mt-1 text-xs text-[var(--text-muted)]">
-            Envix safely inspects files without running untrusted code until you
-            explicitly approve Docker execution.
+            Envix reads your project safely, tests it in an isolated sandbox,
+            explains any errors in plain English, and builds one complete setup
+            PDF.
           </p>
         </div>
+
+        {clientError && (
+          <div className="mb-4 rounded-xl border border-[var(--accent-red-border)] bg-[var(--accent-red-soft)] p-3 text-xs text-[var(--accent-red)]">
+            {clientError}
+          </div>
+        )}
 
         {/* Source Tabs: GitHub Repository vs Upload Project (ZIP) */}
         <div className="mb-5 grid grid-cols-2 gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] p-1">
@@ -287,6 +313,20 @@ export function NewAnalysisScreen({
               </div>
             )}
           </div>
+
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] px-4 py-3 text-xs text-[var(--text-secondary)]">
+            <input
+              type="checkbox"
+              checked={sandboxApproved}
+              onChange={(e) => setSandboxApproved(e.target.checked)}
+              disabled={isAnalyzing}
+              className="h-4 w-4 rounded accent-[var(--accent-lime)]"
+            />
+            <span>
+              I approve safely testing this project inside Envix&apos;s isolated
+              sandbox and automatically preparing an AI fix &amp; report.
+            </span>
+          </label>
 
           {analysisError && (
             <div className="rounded-xl border border-[var(--accent-red-border)] bg-[var(--accent-red-soft)] p-3.5 text-xs text-[var(--accent-red)]">

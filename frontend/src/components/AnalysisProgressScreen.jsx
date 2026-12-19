@@ -11,6 +11,9 @@ const BASE_STEPS = [
 
 export function AnalysisProgressScreen({
   isAnalyzing,
+  isPreparing,
+  isExecuting,
+  isDiagnosing,
   analysis,
   analysisError,
   sourceType,
@@ -18,6 +21,9 @@ export function AnalysisProgressScreen({
   onRetry,
 }) {
   const [simulatedStage, setSimulatedStage] = useState(0);
+  const isPipelineBusy = Boolean(
+    isAnalyzing || isPreparing || isExecuting || isDiagnosing
+  );
 
   useEffect(() => {
     if (!isAnalyzing) {
@@ -33,18 +39,24 @@ export function AnalysisProgressScreen({
     return () => timers.forEach(clearTimeout);
   }, [isAnalyzing, analysis]);
 
-  const progressPercent = analysis
-    ? 100
-    : analysisError
-      ? Math.max(25, simulatedStage * 25)
-      : Math.min(90, (simulatedStage + 1) * 22);
+  const progressPercent = isPreparing
+    ? 60
+    : isExecuting
+      ? 78
+      : isDiagnosing
+        ? 92
+        : analysis
+          ? 100
+          : analysisError
+            ? Math.max(25, simulatedStage * 25)
+            : Math.min(48, (simulatedStage + 1) * 12);
 
   const overallStatus = analysisError
     ? "failed"
-    : analysis
-      ? "verified"
-      : isAnalyzing
-        ? "running"
+    : isPipelineBusy
+      ? "running"
+      : analysis
+        ? "verified"
         : "pending";
 
   const steps = BASE_STEPS.map((s, idx) => {
@@ -76,11 +88,17 @@ export function AnalysisProgressScreen({
               Analysis Progress
             </span>
             <h2 className="mt-1 text-lg font-bold text-[var(--text-primary)]">
-              {analysis
-                ? `Completed inspection for ${analysis.repo_name}`
-                : analysisError
-                  ? "Repository inspection failed"
-                  : "Inspecting project in isolated workspace"}
+              {isPreparing
+                ? `Testing packages for ${analysis?.repo_name || "project"}...`
+                : isExecuting
+                  ? `Running ${analysis?.repo_name || "project"} in sandbox...`
+                  : isDiagnosing
+                    ? "Preparing plain-English AI fix & report..."
+                    : analysis
+                      ? `Completed inspection for ${analysis.repo_name}`
+                      : analysisError
+                        ? "Repository inspection failed"
+                        : "Inspecting project in isolated workspace"}
             </h2>
           </div>
           <StatusBadge status={overallStatus} />
@@ -107,6 +125,20 @@ export function AnalysisProgressScreen({
             />
           </div>
         </div>
+
+        {analysisError && (
+          <div className="mt-4 space-y-2.5 rounded-xl border border-[var(--accent-red-border)] bg-[var(--accent-red-soft)] p-4 text-xs text-[var(--accent-red)]">
+            <p className="font-semibold">What went wrong:</p>
+            <p className="font-mono break-words">{analysisError}</p>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="rounded-lg border border-[var(--accent-red-border)] bg-[var(--bg-card)] px-3 py-1.5 font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+            >
+              Try Another Link or ZIP
+            </button>
+          </div>
+        )}
 
         {/* Step Checklist */}
         <ul className="mt-6 space-y-3">
@@ -136,20 +168,6 @@ export function AnalysisProgressScreen({
             </li>
           ))}
         </ul>
-
-        {analysisError && (
-          <div className="mt-5 space-y-3 rounded-xl border border-[var(--accent-red-border)] bg-[var(--accent-red-soft)] p-4 text-xs text-[var(--accent-red)]">
-            <p className="font-semibold">Error details:</p>
-            <p className="font-mono">{analysisError}</p>
-            <button
-              type="button"
-              onClick={onRetry}
-              className="rounded-lg border border-[var(--accent-red-border)] bg-[var(--bg-card)] px-3 py-1.5 font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
-            >
-              Back to New Analysis
-            </button>
-          </div>
-        )}
 
         {analysis && (
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">

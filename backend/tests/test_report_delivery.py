@@ -8,12 +8,14 @@ import zipfile
 
 import pytest
 
+from ai.groq_assistant import chat_about_run_with_groq
 from docker_manager import environment_builder
 from docker_manager.environment_builder import WorkspaceNotFoundError
 from reports.generator import (
     build_companion_zip,
     build_fix_report_pdf,
     build_setup_commands_pdf,
+    build_unified_report_pdf,
 )
 
 
@@ -91,15 +93,21 @@ def test_pdfs_and_zip_generate_and_redact_secrets(tmp_path: Path) -> None:
     run_id = "abcdef123456"
     _create_sample_run(tmp_path, run_id)
 
-    with patch.object(environment_builder, "WORKSPACE_ROOT", tmp_path):
+    with patch.object(environment_builder, "WORKSPACE_ROOT", tmp_path), patch(
+        "reports.generator.generate_pdf_narrative_with_groq", return_value=None
+    ):
+        unified_pdf = build_unified_report_pdf(run_id)
         fix_pdf = build_fix_report_pdf(run_id)
         setup_pdf = build_setup_commands_pdf(run_id)
         zip_bytes = build_companion_zip(run_id)
 
+    assert unified_pdf.startswith(b"%PDF-")
     assert fix_pdf.startswith(b"%PDF-")
     assert setup_pdf.startswith(b"%PDF-")
 
     # Ensure raw secret values do NOT appear in PDFs or ZIP
+    assert b"gsk_TopSecret1234567890" not in unified_pdf
+    assert b"super_secret_token_999" not in unified_pdf
     assert b"gsk_TopSecret1234567890" not in fix_pdf
     assert b"super_secret_token_999" not in fix_pdf
 
@@ -110,6 +118,7 @@ def test_pdfs_and_zip_generate_and_redact_secrets(tmp_path: Path) -> None:
             "proposed_fixes/requirements.txt",
             "setup_local.ps1",
             "setup_local.sh",
+            "envix_complete_report.pdf",
             "fix_report.pdf",
             "setup_commands_report.pdf",
         }.issubset(names)
@@ -118,8 +127,28 @@ def test_pdfs_and_zip_generate_and_redact_secrets(tmp_path: Path) -> None:
 
 def test_report_delivery_rejects_path_traversal() -> None:
     with pytest.raises(WorkspaceNotFoundError):
+        build_unified_report_pdf("../secret")
+    with pytest.raises(WorkspaceNotFoundError):
         build_fix_report_pdf("../secret")
     with pytest.raises(WorkspaceNotFoundError):
         build_setup_commands_pdf("../secret")
     with pytest.raises(WorkspaceNotFoundError):
         build_companion_zip("../secret")
+
+
+def test_ai_chat_handles_missing_key_gracefully(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+
+    run_id = "abcdef123456"
+    _create_sample_run(tmp_path, run_id)
+
+    with patch.object(environment_builder, "WORKSPACE_ROOT", tmp_path), patch(
+        "ai.groq_assistant.settings",
+        SimpleNamespace(groq_api_key="", groq_model="openai/gpt-oss-120b"),
+    ):
+        res = chat_about_run_with_groq(run_id, "What does this repo do?")
+
+    assert res["run_id"] == run_id
+    assert res["ai_available"] is False
+    assert "demo/broken-app" in res["answer"]
+    assert len(res["suggested_questions"]) >= 1

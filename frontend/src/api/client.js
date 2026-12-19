@@ -20,6 +20,27 @@ function triggerBlobDownload(blob, filename) {
   URL.revokeObjectURL(url);
 }
 
+function formatApiError(payload, status, fallback) {
+  const detail = payload?.detail;
+  if (typeof detail === "string" && detail.trim()) {
+    return detail;
+  }
+  if (Array.isArray(detail) && detail.length > 0) {
+    return detail
+      .map((item) => {
+        if (typeof item === "string") return item;
+        const loc = Array.isArray(item?.loc) ? item.loc.slice(-1)[0] : "";
+        const msg = item?.msg || JSON.stringify(item);
+        return loc ? `${loc}: ${msg}` : msg;
+      })
+      .join(" • ");
+  }
+  if (detail && typeof detail === "object") {
+    return detail.message || JSON.stringify(detail);
+  }
+  return fallback || `Request failed with HTTP ${status}`;
+}
+
 /**
  * Fetch real-time health status from the Envix FastAPI backend.
  */
@@ -67,9 +88,13 @@ export async function analyzeRepository(repoUrl) {
 
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    const detail =
-      payload?.detail || `Analysis failed with HTTP ${response.status}`;
-    throw new Error(detail);
+    throw new Error(
+      formatApiError(
+        payload,
+        response.status,
+        `Analysis failed with HTTP ${response.status}`
+      )
+    );
   }
 
   return payload;
@@ -100,9 +125,13 @@ export async function analyzeZipArchive(file) {
 
     const payload = await response.json().catch(() => null);
     if (!response.ok) {
-      const detail =
-        payload?.detail || `ZIP analysis failed with HTTP ${response.status}`;
-      throw new Error(detail);
+      throw new Error(
+        formatApiError(
+          payload,
+          response.status,
+          `ZIP analysis failed with HTTP ${response.status}`
+        )
+      );
     }
     return payload;
   } catch (err) {
@@ -134,10 +163,13 @@ export async function prepareEnvironment({ runId, approved, pythonVersion }) {
 
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    const detail =
-      payload?.detail ||
-      `Environment preparation failed with HTTP ${response.status}`;
-    throw new Error(detail);
+    throw new Error(
+      formatApiError(
+        payload,
+        response.status,
+        `Environment preparation failed with HTTP ${response.status}`
+      )
+    );
   }
 
   return payload;
@@ -168,9 +200,13 @@ export async function executeProject({
 
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    const detail =
-      payload?.detail || `Execution failed with HTTP ${response.status}`;
-    throw new Error(detail);
+    throw new Error(
+      formatApiError(
+        payload,
+        response.status,
+        `Execution failed with HTTP ${response.status}`
+      )
+    );
   }
 
   return payload;
@@ -191,9 +227,13 @@ export async function explainWithAI(runId) {
 
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    const detail =
-      payload?.detail || `AI diagnosis failed with HTTP ${response.status}`;
-    throw new Error(detail);
+    throw new Error(
+      formatApiError(
+        payload,
+        response.status,
+        `AI diagnosis failed with HTTP ${response.status}`
+      )
+    );
   }
 
   return payload;
@@ -209,12 +249,19 @@ export async function recoverProject({
   approved,
   proposedFiles = [],
   command = "",
-  pythonVersion = null,
-  timeoutSeconds = 30,
   attemptNumber = 1,
 }) {
   if (!approved) {
     throw new Error("Explicit user approval is required before applying a fix.");
+  }
+
+  const primaryFile =
+    Array.isArray(proposedFiles) && proposedFiles.length > 0
+      ? proposedFiles[0]
+      : null;
+
+  if (!primaryFile?.filename) {
+    throw new Error("No proposed file fix was provided to apply.");
   }
 
   try {
@@ -226,11 +273,10 @@ export async function recoverProject({
       },
       body: JSON.stringify({
         run_id: runId,
-        approved,
-        proposed_files: proposedFiles,
+        filename: primaryFile.filename,
+        proposed_content: primaryFile.proposed_content ?? "",
+        approved: true,
         command: command || null,
-        python_version: pythonVersion || null,
-        timeout_seconds: Number(timeoutSeconds) || 30,
       }),
     });
 
@@ -245,12 +291,39 @@ export async function recoverProject({
 
     const payload = await response.json().catch(() => null);
     if (!response.ok) {
-      const detail =
-        payload?.detail || `Recovery failed with HTTP ${response.status}`;
-      throw new Error(detail);
+      throw new Error(
+        formatApiError(
+          payload,
+          response.status,
+          `Recovery failed with HTTP ${response.status}`
+        )
+      );
     }
 
-    return payload;
+    const verified = Boolean(
+      payload.verified ??
+        (payload.status === "completed" ||
+          payload.exec_exit_code === 0 ||
+          (payload.install_status === "success" && !payload.exec_status))
+    );
+
+    return {
+      ...payload,
+      verified,
+      exit_code:
+        payload.exec_exit_code !== null && payload.exec_exit_code !== undefined
+          ? payload.exec_exit_code
+          : payload.install_exit_code ?? null,
+      stdout: payload.execution?.stdout ?? payload.stdout ?? "",
+      stderr:
+        payload.execution?.stderr ??
+        payload.stderr ??
+        payload.error_details ??
+        "",
+      install_logs: payload.prepare?.logs ?? payload.install_logs ?? "",
+      duration_seconds:
+        payload.execution?.duration_seconds ?? payload.duration_seconds ?? null,
+    };
   } catch (err) {
     if (err instanceof TypeError) {
       return buildFallbackRecoveryResult({
@@ -308,12 +381,94 @@ export async function fetchReport(runId) {
 
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    const detail =
-      payload?.detail || `Report lookup failed with HTTP ${response.status}`;
-    throw new Error(detail);
+    throw new Error(
+      formatApiError(
+        payload,
+        response.status,
+        `Report lookup failed with HTTP ${response.status}`
+      )
+    );
   }
 
   return payload;
+}
+
+/**
+ * Ask Envix AI Mentor a question about the analyzed repository.
+ */
+export async function chatAboutRun({ runId, question, history = [] }) {
+  const response = await fetch(`${API_BASE_URL}/api/ai/chat`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({
+      run_id: runId,
+      question,
+      history,
+    }),
+  });
+
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(
+      formatApiError(
+        payload,
+        response.status,
+        `AI chat failed with HTTP ${response.status}`
+      )
+    );
+  }
+
+  return payload;
+}
+
+/**
+ * Download unified AI-enriched Complete Recovery & Setup Report PDF (GET /api/report/{run_id}/pdf).
+ */
+export async function downloadUnifiedPdf(runId, context = {}) {
+  const slug = (context.repoName || runId || "envix").replaceAll("/", "_");
+  const filename = `${slug}-envix-report.pdf`;
+
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/api/report/${encodeURIComponent(runId)}/pdf`,
+      { method: "GET" }
+    );
+
+    if (response.ok) {
+      const blob = await response.blob();
+      triggerBlobDownload(blob, filename);
+      return { filename, isFallback: false };
+    }
+
+    if (response.status !== 404 && response.status !== 405 && response.status !== 501) {
+      throw new Error(`Report PDF failed with HTTP ${response.status}`);
+    }
+  } catch (err) {
+    if (!(err instanceof TypeError)) throw err;
+  }
+
+  const cmd =
+    context.recovery?.command ||
+    context.execute?.command ||
+    context.analysis?.candidate_entry_points?.[0]?.command ||
+    "python app.py";
+  const lines = [
+    `Repository: ${context.repoName || "Unknown"}`,
+    `Root Cause: ${context.diagnosis?.root_cause || "No diagnosis recorded"}`,
+    `Suggested Fix: ${context.diagnosis?.suggested_fix || "N/A"}`,
+    `Startup Command: ${cmd}`,
+    `Outcome: ${context.recovery?.verified ? "Verified Working" : "In Progress"}`,
+  ];
+  const blob = generateSimplePdfBlob("Envix - Complete Recovery & Setup Report", lines);
+  triggerBlobDownload(blob, filename);
+  return {
+    filename,
+    isFallback: true,
+    fallbackReason: "Backend PDF route unavailable — downloaded local preview PDF.",
+  };
 }
 
 /**

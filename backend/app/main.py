@@ -8,7 +8,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from agent.system_inspector import get_system_info
-from ai.groq_assistant import diagnose_run_with_groq
+from ai.groq_assistant import chat_about_run_with_groq, diagnose_run_with_groq
 from analyzer.repository_analyzer import (
     InvalidRepositoryURLError,
     RepositoryCloneError,
@@ -34,11 +34,12 @@ from ai.recovery_orchestrator import (
     get_recovery_history,
     run_recovery_attempt,
 )
-from ai.schemas import RecoveryAttemptRequest
+from ai.schemas import AIChatRequest, RecoveryAttemptRequest
 from reports.generator import (
     build_companion_zip,
     build_fix_report_pdf,
     build_setup_commands_pdf,
+    build_unified_report_pdf,
 )
 
 class AnalyzeRequest(BaseModel):
@@ -181,6 +182,19 @@ def ai_explain_endpoint(payload: AIExplainRequest) -> dict:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
+@app.post("/api/ai/chat")
+def ai_chat_endpoint(payload: AIChatRequest) -> dict:
+    """Answer user questions about the analyzed repository using sanitized context."""
+    try:
+        return chat_about_run_with_groq(
+            run_id=payload.run_id,
+            question=payload.question,
+            history=[m.model_dump() for m in payload.history],
+        )
+    except WorkspaceNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
 @app.get("/api/report/{run_id}")
 def get_final_report(run_id: str) -> dict:
     """Assemble the final recovery report from persisted M3-M6 artifacts."""
@@ -203,6 +217,20 @@ def get_final_report(run_id: str) -> dict:
         "execution": _load("execution.json"),
         "diagnosis": _load("diagnosis.json"),
     }
+
+@app.get("/api/report/{run_id}/pdf")
+def download_unified_report_pdf(run_id: str) -> Response:
+    """Download the unified AI-enriched Complete Recovery & Setup Report PDF."""
+    try:
+        pdf_bytes = build_unified_report_pdf(run_id)
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{run_id}-envix-report.pdf"'},
+        )
+    except WorkspaceNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
 
 @app.get("/api/report/{run_id}/pdf/fix")
 def download_fix_report_pdf(run_id: str) -> Response:

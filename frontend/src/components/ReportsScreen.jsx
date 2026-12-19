@@ -5,12 +5,10 @@ import {
   FileJson,
   FileText,
   Loader2,
-  Terminal,
 } from "lucide-react";
 import {
   downloadCompanionZip,
-  downloadFixPdf,
-  downloadSetupPdf,
+  downloadUnifiedPdf,
   fetchReport,
 } from "../api/client";
 import { StatusBadge } from "./StatusBadge";
@@ -158,81 +156,44 @@ export function ReportsScreen({
           </div>
         )}
 
-        {/* Export Cards Grid: Two PDF Reports + Companion ZIP + JSON Report */}
-        <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
-          {/* Card 1: Fix Report PDF */}
-          <div className="flex flex-col justify-between rounded-2xl border border-[var(--border-default)] bg-[var(--bg-inset)] p-5">
+        {/* Export Cards Grid: Unified AI PDF + Companion ZIP + JSON Report */}
+        <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
+          {/* Card 1: Unified Complete Recovery & Setup Report PDF */}
+          <div className="flex flex-col justify-between rounded-2xl border border-[var(--accent-lime-border)] bg-[var(--bg-inset)] p-5">
             <div>
               <div className="flex items-center justify-between">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--accent-lime-border)] bg-[var(--accent-lime-soft)] text-[var(--accent-lime)]">
                   <FileText className="h-5 w-5" />
                 </div>
-                <span className="rounded-full border border-[var(--border-default)] bg-[var(--bg-card)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
-                  PDF
+                <span className="rounded-full border border-[var(--accent-lime-border)] bg-[var(--accent-lime-soft)] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--accent-lime)]">
+                  AI PDF
                 </span>
               </div>
               <h3 className="mt-4 text-sm font-bold text-[var(--text-primary)]">
-                Fix Report
+                Complete Recovery &amp; Setup Report
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
-                Documents the detected root cause, sanitized log evidence,
-                approved code diff, and verification exit code.
+                One unified, AI-written report combining what this project does,
+                what broke, the exact fix &amp; verification, and step-by-step
+                Windows, Mac/Linux, and Docker setup commands.
               </p>
             </div>
             <button
               type="button"
-              disabled={busyKey === "fix-pdf"}
+              disabled={busyKey === "unified-pdf"}
               onClick={() =>
-                handleAction("fix-pdf", () =>
-                  downloadFixPdf(analysis.run_id, context)
+                handleAction("unified-pdf", () =>
+                  downloadUnifiedPdf(analysis.run_id, context)
                 )
               }
               className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-lime)] px-4 py-2.5 text-xs font-semibold text-[var(--accent-lime-text)] hover:bg-[var(--accent-lime-hover)] disabled:opacity-50"
             >
-              {busyKey === "fix-pdf" ? (
+              {busyKey === "unified-pdf" ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <Download className="h-4 w-4" />
               )}
-              Download Fix Report (PDF)
-            </button>
-          </div>
-
-          {/* Card 2: Setup & Run Commands Report PDF */}
-          <div className="flex flex-col justify-between rounded-2xl border border-[var(--border-default)] bg-[var(--bg-inset)] p-5">
-            <div>
-              <div className="flex items-center justify-between">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--accent-lime-border)] bg-[var(--accent-lime-soft)] text-[var(--accent-lime)]">
-                  <Terminal className="h-5 w-5" />
-                </div>
-                <span className="rounded-full border border-[var(--border-default)] bg-[var(--bg-card)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
-                  PDF
-                </span>
-              </div>
-              <h3 className="mt-4 text-sm font-bold text-[var(--text-primary)]">
-                Setup &amp; Run Commands Report
-              </h3>
-              <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
-                Step-by-step commands to clone, create a virtual environment,
-                install dependencies, and launch the project cleanly.
-              </p>
-            </div>
-            <button
-              type="button"
-              disabled={busyKey === "setup-pdf"}
-              onClick={() =>
-                handleAction("setup-pdf", () =>
-                  downloadSetupPdf(analysis.run_id, context)
-                )
-              }
-              className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-lime)] px-4 py-2.5 text-xs font-semibold text-[var(--accent-lime-text)] hover:bg-[var(--accent-lime-hover)] disabled:opacity-50"
-            >
-              {busyKey === "setup-pdf" ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Download className="h-4 w-4" />
-              )}
-              Download Setup Report (PDF)
+              Download Complete Report (PDF)
             </button>
           </div>
 

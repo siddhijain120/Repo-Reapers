@@ -150,3 +150,28 @@ class RecoveryHistoryResponse(BaseModel):
     attempts_used: int
     attempts_remaining: int
     attempts: list[RecoveryAttemptRecord] = Field(default_factory=list)
+
+
+class ChatMessage(BaseModel):
+    """Single message turn in the Ask Envix project Q&A chat."""
+
+    role: Literal["user", "assistant"]
+    content: str = Field(..., min_length=1, max_length=2000)
+
+
+class AIChatRequest(BaseModel):
+    """Request payload for asking questions about an analyzed repository."""
+
+    run_id: str
+    question: str = Field(..., min_length=1, max_length=1000)
+    history: list[ChatMessage] = Field(default_factory=list)
+
+
+class AIChatResponse(BaseModel):
+    """Grounded AI answer about the analyzed repository and its recovery status."""
+
+    run_id: str
+    ai_available: bool
+    answer: str
+    suggested_questions: list[str] = Field(default_factory=list)
+    error: str | None = None

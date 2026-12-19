@@ -1,34 +1,17 @@
-import { Menu, Moon, RefreshCw, Sun } from "lucide-react";
-
-function Pill({ label, ok }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-default)] bg-[var(--bg-card)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-secondary)]">
-      <span
-        className={`h-1.5 w-1.5 rounded-full ${
-          ok ? "bg-[var(--accent-lime)]" : "bg-[var(--accent-red)]"
-        }`}
-      />
-      {label}
-    </span>
-  );
-}
+import { FileDown, Menu, Moon, Plus, Sun } from "lucide-react";
 
 export function TopBar({
   title,
   subtitle,
   theme,
   onToggleTheme,
-  healthState,
-  systemInfoState,
-  onRefresh,
+  hasActiveRun,
+  onNewAnalysis,
+  onOpenReports,
   onOpenMobileSidebar,
   demoMode,
   onExitDemo,
 }) {
-  const isLoading =
-    healthState.status === "loading" || systemInfoState.status === "loading";
-  const sys = systemInfoState.data;
-  const connected = healthState.status === "connected";
 
   return (
     <header className="sticky top-0 z-20 border-b border-[var(--border-default)] bg-[var(--bg-canvas)]/90 backdrop-blur">
@@ -69,21 +52,27 @@ export function TopBar({
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="hidden items-center gap-1.5 xl:flex">
-            <Pill label={connected ? "API Online" : "API Offline"} ok={connected} />
-            {sys && (
-              <>
-                <Pill
-                  label={`Py ${sys.python?.version || "?"}`}
-                  ok={Boolean(sys.python?.installed)}
-                />
-                <Pill
-                  label="Docker"
-                  ok={Boolean(sys.docker_engine?.connected)}
-                />
-              </>
-            )}
-          </div>
+          {hasActiveRun && onOpenReports && (
+            <button
+              type="button"
+              onClick={onOpenReports}
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)]"
+            >
+              <FileDown className="h-3.5 w-3.5 text-[var(--accent-lime)]" />
+              Report
+            </button>
+          )}
+
+          {onNewAnalysis && (
+            <button
+              type="button"
+              onClick={onNewAnalysis}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-lime)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-lime-text)] transition hover:bg-[var(--accent-lime-hover)]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">New Scan</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -106,18 +95,6 @@ export function TopBar({
                 <span className="hidden sm:inline">Sundown</span>
               </>
             )}
-          </button>
-
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={isLoading}
-            title="Refresh backend & Docker status"
-            className="inline-flex items-center justify-center rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)] p-2 text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)] disabled:opacity-50"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`}
-            />
           </button>
         </div>
       </div>

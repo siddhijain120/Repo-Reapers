@@ -111,7 +111,18 @@ export function DiagnosisScreen({
                 Test &amp; Diagnose: {analysis.repo_name}
               </h2>
               <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                Follow the steps below to safely test if this project installs and runs.
+                This is a <strong className="text-[var(--text-primary)]">{framework.name}</strong> ({pyValue}) project
+                {(analysis.dependencies || []).length > 0
+                  ? ` with ${analysis.dependencies.length} package(s)`
+                  : ""}
+                .{" "}
+                {installFailed
+                  ? "Package installation failed — review the AI explanation below to fix it."
+                  : execFailed
+                    ? "The project hit a runtime error — use Explain Error & Suggest Fix below."
+                    : execPassed
+                      ? "Everything installed and ran cleanly!"
+                      : "Approve Step 1 below to test installing its packages safely."}
               </p>
             </div>
             {execPassed ? (
@@ -137,7 +148,7 @@ export function DiagnosisScreen({
               {prepareResult && (
                 <StatusBadge
                   status={installFailed ? "failed" : "verified"}
-                  label={formatExitLabel(prepareResult.exit_code)}
+                  label={installFailed ? "Install Failed" : "Installed"}
                 />
               )}
             </div>
@@ -153,105 +164,33 @@ export function DiagnosisScreen({
               <span>I approve installing these packages inside the safe sandbox.</span>
             </label>
 
-            <button
-              type="button"
-              disabled={!prepareApproved || isPreparing}
-              onClick={() =>
-                onPrepare(
-                  analysis.run_id,
-                  prepareApproved,
-                  defaultOptions?.defaultPythonVersion || ""
-                )
-              }
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-lime)] px-4 py-2 font-semibold text-[var(--accent-lime-text)] hover:bg-[var(--accent-lime-hover)] disabled:opacity-50"
-            >
-              {isPreparing ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Installing Packages...
-                </>
-              ) : (
-                "Install Packages"
-              )}
-            </button>
-            {prepareError && (
-              <p className="text-[var(--accent-red)]">{prepareError}</p>
-            )}
-          </div>
-
-          {/* Step 2: Run Project */}
-          <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] p-4 space-y-3 text-xs">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <span className="font-semibold text-[var(--text-primary)]">
-                  Step 2 — Run the Project
-                </span>
-                <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                  Confirm or edit the startup command below and run it safely with internet disabled.
-                </p>
-              </div>
-              {executeResult && (
-                <StatusBadge
-                  status={execPassed ? "verified" : "failed"}
-                  label={formatExitLabel(
-                    executeResult.exit_code,
-                    executeResult.timed_out
-                  )}
-                />
-              )}
-            </div>
-
-            <input
-              type="text"
-              value={execCommand}
-              onChange={(e) => setExecCommand(e.target.value)}
-              disabled={isExecuting}
-              placeholder="python app.py"
-              className="w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-lime)] focus:outline-none"
-            />
-
-            <label className="flex cursor-pointer items-center gap-2 text-[var(--text-secondary)]">
-              <input
-                type="checkbox"
-                checked={execApproved}
-                onChange={(e) => setExecApproved(e.target.checked)}
-                disabled={isExecuting}
-                className="h-4 w-4 rounded accent-[var(--accent-lime)]"
-              />
-              <span>I approve running this command in the sandbox.</span>
-            </label>
-
             <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
-                disabled={!prepareResult || !execApproved || !execCommand.trim() || isExecuting}
+                disabled={!prepareApproved || isPreparing}
                 onClick={() =>
-                  onExecute(
+                  onPrepare(
                     analysis.run_id,
-                    execCommand,
-                    execApproved,
-                    defaultOptions?.defaultTimeout || 30
+                    prepareApproved,
+                    defaultOptions?.defaultPythonVersion || ""
                   )
                 }
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)] px-4 py-2 font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-lime)] px-4 py-2 font-semibold text-[var(--accent-lime-text)] hover:bg-[var(--accent-lime-hover)] disabled:opacity-50"
               >
-                {isExecuting ? (
+                {isPreparing ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    Running...
+                    Installing Packages...
                   </>
                 ) : (
-                  <>
-                    <Play className="h-3.5 w-3.5 text-[var(--accent-lime)]" />
-                    Run Project
-                  </>
+                  "Install Packages"
                 )}
               </button>
 
-              {(hasAnyError || prepareResult || executeResult) && (
+              {installFailed && (
                 <button
                   type="button"
-                  disabled={(!prepareResult && !executeResult) || isDiagnosing}
+                  disabled={isDiagnosing}
                   onClick={() => onDiagnose(analysis.run_id)}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-lime)] px-4 py-2 font-semibold text-[var(--accent-lime-text)] hover:bg-[var(--accent-lime-hover)] disabled:opacity-50"
                 >
@@ -263,19 +202,138 @@ export function DiagnosisScreen({
                   ) : (
                     <>
                       <Sparkles className="h-3.5 w-3.5" />
-                      {hasAnyError ? "Explain Error & Suggest Fix" : "Check with AI"}
+                      Explain Error &amp; Suggest Fix
                     </>
                   )}
                 </button>
               )}
             </div>
-            {executeError && (
-              <p className="text-[var(--accent-red)]">{executeError}</p>
-            )}
-            {diagnosisError && (
-              <p className="text-[var(--accent-red)]">{diagnosisError}</p>
+            {prepareError && (
+              <p className="text-[var(--accent-red)]">{prepareError}</p>
             )}
           </div>
+
+          {/* Step 2: Run Project (only shown as interactive once Step 1 passes) */}
+          {installFailed ? (
+            <div className="rounded-xl border border-[var(--accent-amber-border)] bg-[var(--accent-amber-soft)] p-4 text-xs text-[var(--text-secondary)]">
+              <span className="font-semibold text-[var(--text-primary)]">
+                Step 2 — Run the Project (Waiting on Step 1 Fix)
+              </span>
+              <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                Because package installation failed in Step 1, Envix cannot run{" "}
+                <code className="font-mono text-[var(--text-primary)]">{execCommand}</code>{" "}
+                yet. Click <strong className="text-[var(--text-primary)]">Explain Error &amp; Suggest Fix</strong> above (or{" "}
+                <strong className="text-[var(--text-primary)]">Step 3: Review Suggested Fix</strong> below) to fix it first.
+              </p>
+            </div>
+          ) : !prepareResult ? (
+            <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] p-4 text-xs text-[var(--text-muted)]">
+              <span className="font-semibold text-[var(--text-primary)]">
+                Step 2 — Run the Project
+              </span>
+              <p className="mt-1 text-[11px]">
+                Complete Step 1 (Install Required Packages) above to unlock running{" "}
+                <code className="font-mono text-[var(--text-secondary)]">{execCommand}</code>.
+              </p>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] p-4 space-y-3 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <span className="font-semibold text-[var(--text-primary)]">
+                    Step 2 — Run the Project
+                  </span>
+                  <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                    Confirm or edit the startup command below and run it safely with internet disabled.
+                  </p>
+                </div>
+                {executeResult && (
+                  <StatusBadge
+                    status={execPassed ? "verified" : "failed"}
+                    label={formatExitLabel(
+                      executeResult.exit_code,
+                      executeResult.timed_out
+                    )}
+                  />
+                )}
+              </div>
+
+              <input
+                type="text"
+                value={execCommand}
+                onChange={(e) => setExecCommand(e.target.value)}
+                disabled={isExecuting}
+                placeholder="python app.py"
+                className="w-full rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-lime)] focus:outline-none"
+              />
+
+              <label className="flex cursor-pointer items-center gap-2 text-[var(--text-secondary)]">
+                <input
+                  type="checkbox"
+                  checked={execApproved}
+                  onChange={(e) => setExecApproved(e.target.checked)}
+                  disabled={isExecuting}
+                  className="h-4 w-4 rounded accent-[var(--accent-lime)]"
+                />
+                <span>I approve running this command in the sandbox.</span>
+              </label>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  disabled={!execApproved || !execCommand.trim() || isExecuting}
+                  onClick={() =>
+                    onExecute(
+                      analysis.run_id,
+                      execCommand,
+                      execApproved,
+                      defaultOptions?.defaultTimeout || 30
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)] px-4 py-2 font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
+                >
+                  {isExecuting ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Running...
+                    </>
+                  ) : (
+                    <>
+                      <Play className="h-3.5 w-3.5 text-[var(--accent-lime)]" />
+                      Run Project
+                    </>
+                  )}
+                </button>
+
+                {(hasAnyError || prepareResult || executeResult) && (
+                  <button
+                    type="button"
+                    disabled={isDiagnosing}
+                    onClick={() => onDiagnose(analysis.run_id)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-lime)] px-4 py-2 font-semibold text-[var(--accent-lime-text)] hover:bg-[var(--accent-lime-hover)] disabled:opacity-50"
+                  >
+                    {isDiagnosing ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        Analyzing Error...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="h-3.5 w-3.5" />
+                        {hasAnyError ? "Explain Error & Suggest Fix" : "Check with AI"}
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+              {executeError && (
+                <p className="text-[var(--accent-red)]">{executeError}</p>
+              )}
+              {diagnosisError && (
+                <p className="text-[var(--accent-red)]">{diagnosisError}</p>
+              )}
+            </div>
+          )}
 
           {/* Outcome Banner & Logs */}
           {execPassed && (

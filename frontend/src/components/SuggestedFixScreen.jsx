@@ -245,7 +245,7 @@ export function SuggestedFixScreen({
               {isRecovering ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Applying Fix &amp; Retrying...
+                  Applying Fix &amp; Preparing Report...
                 </>
               ) : attemptsExhausted ? (
                 <>
@@ -255,7 +255,7 @@ export function SuggestedFixScreen({
               ) : (
                 <>
                   <RefreshCw className="h-4 w-4" />
-                  Approve Fix &amp; Retry ({nextAttempt}/3)
+                  Approve Fix &amp; Generate Report
                 </>
               )}
             </button>

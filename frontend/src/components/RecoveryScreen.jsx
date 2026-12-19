@@ -80,6 +80,12 @@ export function RecoveryScreen({
 
   const stdoutText = activeResult?.stdout || "(empty)";
   const stderrText = activeResult?.stderr || "(empty)";
+  const installSucceeded = Boolean(
+    recoveryResult?.install_status === "success" ||
+      (!recoveryResult && prepareResult?.dependency_installation_status === "success")
+  );
+  const missingEnvMatch = stderrText.match(/KeyError:\s*['"]([A-Z0-9_]+)['"]/);
+  const missingEnvName = missingEnvMatch?.[1] || null;
 
   const handleCopyLogs = async () => {
     const combined = `--- STDOUT ---\n${stdoutText}\n\n--- STDERR ---\n${stderrText}`;
@@ -108,12 +114,14 @@ export function RecoveryScreen({
             </span>
             <h2 className="mt-1 text-lg font-bold text-[var(--text-primary)]">
               {isRecovering
-                ? "Running approved recovery in Docker..."
+                ? "Testing your approved fix..."
                 : isVerified
-                  ? "Project recovered and verified"
-                  : activeResult
-                    ? "Verification did not pass yet"
-                    : "Awaiting approved fix or execution"}
+                  ? "Verified Working! Your project runs cleanly"
+                  : installSucceeded && activeResult
+                    ? "Packages Installed — Local Config Needed to Start"
+                    : activeResult
+                      ? "Needs Another Look"
+                      : "Awaiting approved fix or execution"}
             </h2>
           </div>
 
@@ -164,12 +172,60 @@ export function RecoveryScreen({
           ))}
         </ul>
 
-        {/* Real stdout / stderr & Exit Code */}
-        <div className="mt-5 overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)]">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-default)] bg-[var(--bg-sidebar)] px-4 py-2.5 text-xs">
+        {/* Plain-English Outcome Summary for Beginners */}
+        {!isRecovering && activeResult && !isVerified && (
+          <div className="mt-4 rounded-xl border border-[var(--accent-amber-border)] bg-[var(--accent-amber-soft)] p-4 text-xs leading-relaxed text-[var(--text-primary)]">
+            {installSucceeded ? (
+              <>
+                <p className="font-bold">
+                  Good news: all required packages installed cleanly!
+                </p>
+                <p className="mt-1 text-[var(--text-secondary)]">
+                  {missingEnvName ? (
+                    <>
+                      The app only stopped when starting because it expects an
+                      environment variable (
+                      <code className="font-mono font-semibold text-[var(--text-primary)]">
+                        {missingEnvName}
+                      </code>
+                      ) that isn&apos;t set inside the empty sandbox. You don&apos;t
+                      need to keep retrying — click{" "}
+                      <strong>View &amp; Download Report</strong> below for your
+                      complete setup guide.
+                    </>
+                  ) : (
+                    <>
+                      The app stopped during startup (usually because it needs
+                      local environment variables or an external service like a
+                      database). Click{" "}
+                      <strong>View &amp; Download Report</strong> below for the
+                      complete fix &amp; setup instructions.
+                    </>
+                  )}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="font-bold">Package installation hit an error</p>
+                <p className="mt-1 text-[var(--text-secondary)]">
+                  Open the technical output below or use{" "}
+                  <strong>Ask Envix AI</strong> in the bottom-right corner to
+                  understand what happened, then download your report.
+                </p>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Collapsible Technical Output (stdout / stderr / Exit Code) */}
+        <details
+          open={isVerified}
+          className="mt-5 overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)]"
+        >
+          <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 bg-[var(--bg-sidebar)] px-4 py-2.5 text-xs select-none">
             <div className="flex items-center gap-2 font-mono text-[var(--text-primary)]">
               <Terminal className="h-4 w-4 text-[var(--accent-lime)]" />
-              <span>$ {activeResult?.command || "python app.py"}</span>
+              <span>Technical Output • $ {activeResult?.command || "python app.py"}</span>
             </div>
             <div className="flex items-center gap-3 font-mono text-[11px]">
               <span className="text-[var(--text-muted)]">
@@ -193,7 +249,10 @@ export function RecoveryScreen({
               </span>
               <button
                 type="button"
-                onClick={handleCopyLogs}
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleCopyLogs();
+                }}
                 className="inline-flex items-center gap-1 rounded-md border border-[var(--border-default)] bg-[var(--bg-card)] px-2 py-1 text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
               >
                 {copied ? (
@@ -209,9 +268,9 @@ export function RecoveryScreen({
                 )}
               </button>
             </div>
-          </div>
+          </summary>
 
-          <div className="grid grid-cols-1 divide-y divide-[var(--border-subtle)] lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+          <div className="grid grid-cols-1 divide-y divide-[var(--border-subtle)] border-t border-[var(--border-default)] lg:grid-cols-2 lg:divide-x lg:divide-y-0">
             <div className="p-4">
               <div className="mb-1.5 font-mono text-[11px] font-semibold uppercase text-[var(--accent-lime)]">
                 stdout
@@ -229,7 +288,7 @@ export function RecoveryScreen({
               </pre>
             </div>
           </div>
-        </div>
+        </details>
 
         {/* Footer CTA */}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
@@ -252,7 +311,7 @@ export function RecoveryScreen({
             onClick={onViewReports}
             className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-lime)] px-5 py-2.5 text-xs font-semibold text-[var(--accent-lime-text)] hover:bg-[var(--accent-lime-hover)]"
           >
-            View Reports
+            View &amp; Download Report
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>
