@@ -9,6 +9,90 @@ import {
 export const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
 
+const TOKEN_STORAGE_KEY = "envix-auth-token";
+const USER_STORAGE_KEY = "envix-auth-user";
+
+export function getStoredAuth() {
+  try {
+    const token = sessionStorage.getItem(TOKEN_STORAGE_KEY) || "";
+    const rawUser = sessionStorage.getItem(USER_STORAGE_KEY);
+    const user = rawUser ? JSON.parse(rawUser) : null;
+    return { token, user };
+  } catch {
+    return { token: "", user: null };
+  }
+}
+
+export function setStoredAuth(token, user) {
+  try {
+    if (token && user) {
+      sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+      sessionStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+    } else {
+      sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+      sessionStorage.removeItem(USER_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function authHeaders(extra = {}) {
+  const { token } = getStoredAuth();
+  return token ? { ...extra, Authorization: `Bearer ${token}` } : { ...extra };
+}
+
+export async function loginUser(username, password) {
+  const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({ username, password }),
+  });
+
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(
+      formatApiError(payload, response.status, `Login failed with HTTP ${response.status}`)
+    );
+  }
+
+  setStoredAuth(payload.access_token, payload.user);
+  return payload;
+}
+
+export async function registerUser({ username, password, displayName, role }) {
+  const response = await fetch(`${API_BASE_URL}/api/auth/register`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({
+      username,
+      password,
+      display_name: displayName || null,
+      role,
+    }),
+  });
+
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(
+      formatApiError(payload, response.status, `Registration failed with HTTP ${response.status}`)
+    );
+  }
+
+  setStoredAuth(payload.access_token, payload.user);
+  return payload;
+}
+
+export function logoutAuthSession() {
+  setStoredAuth("", null);
+}
+
 function triggerBlobDownload(blob, filename) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -63,14 +147,21 @@ export async function fetchHealth() {
 export async function fetchSystemInfo() {
   const response = await fetch(`${API_BASE_URL}/api/system-info`, {
     method: "GET",
-    headers: { Accept: "application/json" },
+    headers: authHeaders({ Accept: "application/json" }),
   });
 
+  const payload = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new Error(`System info endpoint returned HTTP ${response.status}`);
+    throw new Error(
+      formatApiError(
+        payload,
+        response.status,
+        `System info endpoint returned HTTP ${response.status}`
+      )
+    );
   }
 
-  return response.json();
+  return payload;
 }
 
 /**
@@ -79,10 +170,10 @@ export async function fetchSystemInfo() {
 export async function analyzeRepository(repoUrl) {
   const response = await fetch(`${API_BASE_URL}/api/analyze`, {
     method: "POST",
-    headers: {
+    headers: authHeaders({
       "Content-Type": "application/json",
       Accept: "application/json",
-    },
+    }),
     body: JSON.stringify({ repo_url: repoUrl }),
   });
 
@@ -116,6 +207,7 @@ export async function analyzeZipArchive(file) {
   try {
     const response = await fetch(`${API_BASE_URL}/api/analyze/zip`, {
       method: "POST",
+      headers: authHeaders(),
       body: formData,
     });
 
@@ -150,10 +242,10 @@ export async function analyzeZipArchive(file) {
 export async function prepareEnvironment({ runId, approved, pythonVersion }) {
   const response = await fetch(`${API_BASE_URL}/api/prepare`, {
     method: "POST",
-    headers: {
+    headers: authHeaders({
       "Content-Type": "application/json",
       Accept: "application/json",
-    },
+    }),
     body: JSON.stringify({
       run_id: runId,
       approved,
@@ -186,10 +278,10 @@ export async function executeProject({
 }) {
   const response = await fetch(`${API_BASE_URL}/api/execute`, {
     method: "POST",
-    headers: {
+    headers: authHeaders({
       "Content-Type": "application/json",
       Accept: "application/json",
-    },
+    }),
     body: JSON.stringify({
       run_id: runId,
       command,
@@ -218,10 +310,10 @@ export async function executeProject({
 export async function explainWithAI(runId) {
   const response = await fetch(`${API_BASE_URL}/api/ai/explain`, {
     method: "POST",
-    headers: {
+    headers: authHeaders({
       "Content-Type": "application/json",
       Accept: "application/json",
-    },
+    }),
     body: JSON.stringify({ run_id: runId }),
   });
 
@@ -267,10 +359,10 @@ export async function recoverProject({
   try {
     const response = await fetch(`${API_BASE_URL}/api/recover`, {
       method: "POST",
-      headers: {
+      headers: authHeaders({
         "Content-Type": "application/json",
         Accept: "application/json",
-      },
+      }),
       body: JSON.stringify({
         run_id: runId,
         filename: primaryFile.filename,
@@ -346,7 +438,7 @@ export async function fetchRecoveryAttempts(runId, localAttempts = []) {
       `${API_BASE_URL}/api/recovery/${encodeURIComponent(runId)}/attempts`,
       {
         method: "GET",
-        headers: { Accept: "application/json" },
+        headers: authHeaders({ Accept: "application/json" }),
       }
     );
 
@@ -375,7 +467,7 @@ export async function fetchReport(runId) {
     `${API_BASE_URL}/api/report/${encodeURIComponent(runId)}`,
     {
       method: "GET",
-      headers: { Accept: "application/json" },
+      headers: authHeaders({ Accept: "application/json" }),
     }
   );
 
@@ -399,10 +491,10 @@ export async function fetchReport(runId) {
 export async function chatAboutRun({ runId, question, history = [] }) {
   const response = await fetch(`${API_BASE_URL}/api/ai/chat`, {
     method: "POST",
-    headers: {
+    headers: authHeaders({
       "Content-Type": "application/json",
       Accept: "application/json",
-    },
+    }),
     body: JSON.stringify({
       run_id: runId,
       question,
@@ -434,7 +526,7 @@ export async function downloadUnifiedPdf(runId, context = {}) {
   try {
     const response = await fetch(
       `${API_BASE_URL}/api/report/${encodeURIComponent(runId)}/pdf`,
-      { method: "GET" }
+      { method: "GET", headers: authHeaders() }
     );
 
     if (response.ok) {
@@ -482,7 +574,7 @@ export async function downloadFixPdf(runId, context = {}) {
   try {
     const response = await fetch(
       `${API_BASE_URL}/api/report/${encodeURIComponent(runId)}/pdf/fix`,
-      { method: "GET" }
+      { method: "GET", headers: authHeaders() }
     );
 
     if (response.ok) {
@@ -532,7 +624,7 @@ export async function downloadSetupPdf(runId, context = {}) {
   try {
     const response = await fetch(
       `${API_BASE_URL}/api/report/${encodeURIComponent(runId)}/pdf/setup`,
-      { method: "GET" }
+      { method: "GET", headers: authHeaders() }
     );
 
     if (response.ok) {
@@ -597,7 +689,7 @@ export async function downloadCompanionZip(runId, context = {}) {
   try {
     const response = await fetch(
       `${API_BASE_URL}/api/report/${encodeURIComponent(runId)}/zip`,
-      { method: "GET" }
+      { method: "GET", headers: authHeaders() }
     );
 
     if (response.ok) {
@@ -662,4 +754,149 @@ export async function downloadCompanionZip(runId, context = {}) {
     fallbackReason:
       "Backend route GET /api/report/{run_id}/zip returned 404 — downloaded a local preview ZIP instead.",
   };
+}
+
+/**
+ * R3: Generate or fetch reproducible Dockerfile, lockfile, and devcontainer.json export.
+ */
+export async function exportEnvironment(runId) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/export/${encodeURIComponent(runId)}`,
+    {
+      method: "POST",
+      headers: authHeaders({ Accept: "application/json" }),
+    }
+  );
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(
+      formatApiError(
+        payload,
+        response.status,
+        `Environment export failed with HTTP ${response.status}`
+      )
+    );
+  }
+  return payload;
+}
+
+/**
+ * R3: Download self-contained reproducible environment ZIP for another laptop / Codespaces.
+ */
+export async function downloadReproducibleZip(runId) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/export/${encodeURIComponent(runId)}/zip`,
+    {
+      method: "GET",
+      headers: authHeaders(),
+    }
+  );
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    throw new Error(
+      formatApiError(
+        payload,
+        response.status,
+        `Reproducible ZIP download failed with HTTP ${response.status}`
+      )
+    );
+  }
+  const blob = await response.blob();
+  const filename = `${runId}-reproducible-env.zip`;
+  triggerBlobDownload(blob, filename);
+  return { filename, isFallback: false };
+}
+
+/**
+ * R3: Fetch history of fixed & verified repositories with links from backend.
+ */
+export async function fetchRepoHistory() {
+  const response = await fetch(`${API_BASE_URL}/api/history`, {
+    method: "GET",
+    headers: authHeaders({ Accept: "application/json" }),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(
+      formatApiError(
+        payload,
+        response.status,
+        `History endpoint returned HTTP ${response.status}`
+      )
+    );
+  }
+  return payload;
+}
+
+export function getBadgeSvgUrl(runId) {
+  return `${API_BASE_URL}/api/badge/${encodeURIComponent(runId)}.svg`;
+}
+
+/**
+ * R4: Fetch admin-only audit log entries (returns 403 for developer/viewer).
+ */
+export async function fetchAuditLog(limit = 50) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/admin/audit?limit=${limit}`,
+    {
+      method: "GET",
+      headers: authHeaders({ Accept: "application/json" }),
+    }
+  );
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(
+      formatApiError(
+        payload,
+        response.status,
+        `Audit log returned HTTP ${response.status}`
+      )
+    );
+  }
+  return payload;
+}
+
+/**
+ * R4: Fetch sandbox isolation policy and rate-limit configuration.
+ */
+export async function fetchSandboxPolicy() {
+  const response = await fetch(`${API_BASE_URL}/api/admin/sandbox-policy`, {
+    method: "GET",
+    headers: authHeaders({ Accept: "application/json" }),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(
+      formatApiError(
+        payload,
+        response.status,
+        `Sandbox policy returned HTTP ${response.status}`
+      )
+    );
+  }
+  return payload;
+}
+
+/**
+ * R4: Admin-only critical action: purge a workspace run directory.
+ */
+export async function purgeWorkspaceRun(runId) {
+  const response = await fetch(
+    `${API_BASE_URL}/api/admin/runs/${encodeURIComponent(runId)}`,
+    {
+      method: "DELETE",
+      headers: authHeaders({ Accept: "application/json" }),
+    }
+  );
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(
+      formatApiError(
+        payload,
+        response.status,
+        `Run deletion returned HTTP ${response.status}`
+      )
+    );
+  }
+  return payload;
 }

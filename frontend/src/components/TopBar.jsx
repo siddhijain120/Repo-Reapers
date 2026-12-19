@@ -1,4 +1,4 @@
-import { FileDown, Menu, Moon, Plus, Sun } from "lucide-react";
+import { FileDown, Menu, Moon, Plus, ShieldCheck, Sun } from "lucide-react";
 
 export function TopBar({
   title,
@@ -11,6 +11,8 @@ export function TopBar({
   onOpenMobileSidebar,
   demoMode,
   onExitDemo,
+  authUser,
+  onOpenSecurity,
 }) {
 
   return (
@@ -52,6 +54,20 @@ export function TopBar({
         </div>
 
         <div className="flex items-center gap-2">
+          {onOpenSecurity && (
+            <button
+              type="button"
+              onClick={onOpenSecurity}
+              title="Security, RBAC & Audit Trail"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)]"
+            >
+              <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent-lime)]" />
+              <span className="font-mono">
+                {authUser ? authUser.role : "Sign In"}
+              </span>
+            </button>
+          )}
+
           {hasActiveRun && onOpenReports && (
             <button
               type="button"

@@ -7,6 +7,8 @@ import {
   fetchHealth,
   fetchRecoveryAttempts,
   fetchSystemInfo,
+  getStoredAuth,
+  logoutAuthSession,
   prepareEnvironment,
   recoverProject,
 } from "./api/client";
@@ -22,6 +24,7 @@ import { LandingPage } from "./components/LandingPage";
 import { NewAnalysisScreen } from "./components/NewAnalysisScreen";
 import { OverviewScreen } from "./components/OverviewScreen";
 import { RunsWorkspace } from "./components/RunsWorkspace";
+import { SecurityModal } from "./components/SecurityModal";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { TopBar } from "./components/TopBar";
 import { WorkspaceSidebar } from "./components/WorkspaceSidebar";
@@ -40,6 +43,8 @@ import {
 export default function App() {
   const [theme, setTheme] = useState(() => loadTheme());
   const [profile, setProfile] = useState(() => loadProfile());
+  const [authSessionUser, setAuthSessionUser] = useState(() => getStoredAuth().user);
+  const [securityModalOpen, setSecurityModalOpen] = useState(false);
   const [preferences, setPreferences] = useState(() => loadPreferences());
   const [history, setHistory] = useState(() => loadRunHistory());
 
@@ -471,14 +476,22 @@ export default function App() {
     setActiveNav("new-analysis");
   }, [resetRunState]);
 
-  const handleAuthenticate = useCallback((newProfile) => {
-    saveProfile(newProfile);
-    setProfile(newProfile);
-    setSurface("workspace");
-    setActiveNav("new-analysis");
-  }, []);
+  const handleAuthenticate = useCallback(
+    (newProfile) => {
+      saveProfile(newProfile);
+      setProfile(newProfile);
+      setAuthSessionUser(getStoredAuth().user);
+      setSurface("workspace");
+      setActiveNav("new-analysis");
+      checkBackendHealth();
+    },
+    [checkBackendHealth]
+  );
 
   const handleLogout = useCallback(() => {
+    logoutAuthSession();
+    setAuthSessionUser(null);
+    setSecurityModalOpen(false);
     saveProfile(null);
     setProfile(null);
     setDemoMode(false);
@@ -495,8 +508,12 @@ export default function App() {
         backendConnected={healthState.status === "connected"}
         onGetStarted={() => {
           setDemoMode(false);
-          setSurface("workspace");
-          setActiveNav("new-analysis");
+          if (!getStoredAuth().token) {
+            setSurface("signin");
+          } else {
+            setSurface("workspace");
+            setActiveNav("new-analysis");
+          }
         }}
         onViewDemo={handleEnterDemo}
         onGoSignIn={() => setSurface("signin")}
@@ -579,6 +596,23 @@ export default function App() {
           onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
           demoMode={demoMode}
           onExitDemo={handleExitDemo}
+          authUser={authSessionUser}
+          onOpenSecurity={() => {
+            if (!authSessionUser) {
+              setSurface("signin");
+            } else {
+              setSecurityModalOpen(true);
+            }
+          }}
+        />
+
+        <SecurityModal
+          open={securityModalOpen}
+          onClose={() => setSecurityModalOpen(false)}
+          currentUser={authSessionUser}
+          activeRunId={analysisResult?.run_id || null}
+          onRunPurged={resetRunState}
+          onSwitchRole={() => setSurface("signin")}
         />
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8">

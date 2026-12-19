@@ -16,14 +16,18 @@ from ai.groq_assistant import (
     sanitize_logs,
 )
 from app.main import app
+from app.security import create_access_token
 
 
 async def _post(path: str, json_body: dict) -> httpx.Response:
+    token = create_access_token("developer", "developer")
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(
         transport=transport, base_url="http://testserver"
     ) as client:
-        return await client.post(path, json=json_body)
+        return await client.post(
+            path, json=json_body, headers={"Authorization": f"Bearer {token}"}
+        )
 
 
 def test_sanitize_logs_redacts_secrets_and_truncates() -> None:

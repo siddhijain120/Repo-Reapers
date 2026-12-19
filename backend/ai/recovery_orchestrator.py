@@ -224,6 +224,15 @@ def run_recovery_attempt(
     history.append(record.model_dump())
     _write_history_records(run_dir, run_id, history)
 
+    export_summary: dict[str, Any] | None = None
+    if overall_status == "success":
+        try:
+            from reports.env_exporter import export_environment
+
+            export_summary = export_environment(run_id, run_dir=run_dir)
+        except Exception:
+            export_summary = None
+
     return {
         "run_id": run_id,
         "attempt": record.attempt,
@@ -240,5 +249,6 @@ def run_recovery_attempt(
         "error_details": record.error_details,
         "prepare": prepare_result,
         "execution": exec_result,
+        "export": export_summary,
         "history": history,
     }

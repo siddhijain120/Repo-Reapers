@@ -16,6 +16,7 @@ from typing import Any
 import docker
 from docker.errors import DockerException
 
+from ai.groq_assistant import sanitize_logs
 from docker_manager.environment_builder import (
     ApprovalRequiredError,
     DockerUnavailableError,
@@ -121,6 +122,9 @@ def execute_in_container(
             detach=True,
             privileged=False,
             cap_drop=["ALL"],
+            security_opt=["no-new-privileges:true"],
+            volumes={},  # Explicit zero host mounts
+            environment={},  # Explicit zero host secret injection
             network_disabled=True,  # Disable runtime network access by default
             mem_limit=RUNTIME_MEM_LIMIT,
             nano_cpus=RUNTIME_NANO_CPUS,
@@ -141,11 +145,13 @@ def execute_in_container(
             except Exception:
                 pass
 
-        stdout_text = container.logs(stdout=True, stderr=False).decode(
-            "utf-8", errors="replace"
+        stdout_text = sanitize_logs(
+            container.logs(stdout=True, stderr=False).decode("utf-8", errors="replace"),
+            max_chars=25_000,
         )
-        stderr_text = container.logs(stdout=False, stderr=True).decode(
-            "utf-8", errors="replace"
+        stderr_text = sanitize_logs(
+            container.logs(stdout=False, stderr=True).decode("utf-8", errors="replace"),
+            max_chars=25_000,
         )
 
         duration_seconds = round(time.monotonic() - start_time, 3)

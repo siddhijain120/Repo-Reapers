@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
-import { History, Plus, Search, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { CheckCircle2, Download, ExternalLink, History, Plus, Search, Trash2 } from "lucide-react";
+import { downloadReproducibleZip, fetchRepoHistory, getBadgeSvgUrl } from "../api/client";
 import { StatusBadge } from "./StatusBadge";
 
 export function HistoryScreen({
@@ -9,6 +10,13 @@ export function HistoryScreen({
   onNewAnalysis,
 }) {
   const [query, setQuery] = useState("");
+  const [backendHistory, setBackendHistory] = useState([]);
+
+  useEffect(() => {
+    fetchRepoHistory()
+      .then((data) => setBackendHistory(data.items || []))
+      .catch(() => setBackendHistory([]));
+  }, []);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -136,6 +144,87 @@ export function HistoryScreen({
               </tbody>
             </table>
           </div>
+        )}
+      </div>
+
+      {/* Backend Fixed & Verified Repositories with Links & Badges (R3) */}
+      <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
+          <div>
+            <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--accent-lime)]">
+              Fixed Repositories
+            </span>
+            <h3 className="mt-1 text-base font-bold text-[var(--text-primary)]">
+              Reproducible Environments &amp; Status Badges
+            </h3>
+          </div>
+          <span className="font-mono text-xs text-[var(--text-muted)]">
+            {backendHistory.filter((i) => i.run_succeeded || i.fixed).length} verified / {backendHistory.length} workspace run(s)
+          </span>
+        </div>
+
+        {backendHistory.length === 0 ? (
+          <p className="mt-4 text-xs text-[var(--text-muted)]">
+            Sign in and run or export a repository on the backend to see shareable Codespaces links, badges, and export ZIPs here.
+          </p>
+        ) : (
+          <ul className="divide-y divide-[var(--border-subtle)] text-xs">
+            {backendHistory.map((item) => (
+              <li
+                key={item.run_id}
+                className="flex flex-wrap items-center justify-between gap-3 py-3"
+              >
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <a
+                      href={item.repo_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 font-mono font-semibold text-[var(--accent-info)] hover:underline"
+                    >
+                      {item.repo_name}
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                    {item.run_succeeded && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-lime-border)] bg-[var(--accent-lime-soft)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent-lime)]">
+                        <CheckCircle2 className="h-3 w-3" />
+                        Runs Successfully
+                      </span>
+                    )}
+                    <img
+                      src={getBadgeSvgUrl(item.run_id)}
+                      alt={`Envix status badge for ${item.repo_name}`}
+                      className="h-5"
+                    />
+                  </div>
+                  <div className="font-mono text-[11px] text-[var(--text-muted)]">
+                    run: {item.run_id}
+                    {item.selected_image ? ` • ${item.selected_image}` : ""}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={item.links?.codespaces_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-inset)] px-2.5 py-1.5 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+                  >
+                    Codespaces
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => downloadReproducibleZip(item.run_id)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent-lime)] px-2.5 py-1.5 font-semibold text-[var(--accent-lime-text)] hover:bg-[var(--accent-lime-hover)]"
+                  >
+                    <Download className="h-3 w-3" />
+                    Export ZIP
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
     </div>

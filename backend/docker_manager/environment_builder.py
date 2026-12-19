@@ -78,7 +78,9 @@ def _prepare_build_context(repo_dir: Path, build_context_dir: Path, base_image: 
         repo_dir,
         target_app_dir,
         symlinks=False,
-        ignore=shutil.ignore_patterns(".git", "__pycache__", ".venv", "venv", "node_modules"),
+        ignore=shutil.ignore_patterns(
+            ".git", "__pycache__", ".venv", "venv", "node_modules", ".env", ".env.*"
+        ),
     )
 
     dockerfile_path = build_context_dir / "Dockerfile"
@@ -198,11 +200,17 @@ def prepare_and_install_environment(
             return result
 
         logs.append(f"[envix] Running approved install: {install_plan['command_display']}")
+        from ai.groq_assistant import sanitize_logs
+
         container = client.containers.run(
             image=prep_tag,
             command=install_plan["command"],
             detach=True,
             privileged=False,
+            cap_drop=["ALL"],
+            security_opt=["no-new-privileges:true"],
+            volumes={},  # Explicit zero host mounts
+            environment={},  # Explicit zero host secret injection
             network_disabled=False,  # Network needed only for pip install
             mem_limit=CONTAINER_MEM_LIMIT,
             nano_cpus=CONTAINER_NANO_CPUS,
@@ -215,8 +223,9 @@ def prepare_and_install_environment(
         raw_logs = container.logs(stdout=True, stderr=True).decode(
             "utf-8", errors="replace"
         )
-        if raw_logs.strip():
-            logs.append(raw_logs.rstrip())
+        safe_raw_logs = sanitize_logs(raw_logs, max_chars=20_000)
+        if safe_raw_logs.strip():
+            logs.append(safe_raw_logs.rstrip())
 
         if exit_code == 0:
             final_image = container.commit(repository=final_repo, tag="latest")
@@ -230,7 +239,7 @@ def prepare_and_install_environment(
                 "dependency_installation_status": "success",
                 "install_command": install_plan["command_display"],
                 "exit_code": exit_code,
-                "logs": "\n".join(logs),
+                "logs": sanitize_logs("\n".join(logs), max_chars=25_000),
                 "environment_context": env_context,
                 "error_details": None,
                 "image_id": final_image.id,
@@ -239,8 +248,8 @@ def prepare_and_install_environment(
             return result
 
         error_line = (
-            raw_logs.strip().splitlines()[-1]
-            if raw_logs.strip()
+            safe_raw_logs.strip().splitlines()[-1]
+            if safe_raw_logs.strip()
             else f"pip exited with status code {exit_code}"
         )
         logs.append(f"[envix] Dependency installation failed with exit code {exit_code}.")
@@ -253,8 +262,8 @@ def prepare_and_install_environment(
             "dependency_installation_status": "failed",
             "install_command": install_plan["command_display"],
             "exit_code": exit_code,
-            "logs": "\n".join(logs),
-            "error_details": error_line,
+            "logs": sanitize_logs("\n".join(logs), max_chars=25_000),
+            "error_details": sanitize_logs(error_line, max_chars=1000),
             "image_id": None,
         }
         (run_dir / "prepare.json").write_text(json.dumps(result, indent=2), encoding="utf-8")

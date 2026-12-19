@@ -1,4 +1,4 @@
-﻿"""Tests for the Envix static GitHub repository analyzer and /api/analyze."""
+"""Tests for the Envix static GitHub repository analyzer and /api/analyze."""
 
 import asyncio
 from io import BytesIO
@@ -18,14 +18,18 @@ from analyzer.repository_analyzer import (
     validate_github_url,
 )
 from app.main import app
+from app.security import create_access_token
 
 
 async def _post(path: str, json_body: dict) -> httpx.Response:
+    token = create_access_token("developer", "developer")
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(
         transport=transport, base_url="http://testserver"
     ) as client:
-        return await client.post(path, json=json_body)
+        return await client.post(
+            path, json=json_body, headers={"Authorization": f"Bearer {token}"}
+        )
 
 
 def test_validate_github_url_accepts_public_https() -> None:

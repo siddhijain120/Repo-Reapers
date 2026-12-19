@@ -8,14 +8,16 @@ import httpx
 
 from agent import system_inspector
 from app.main import app
+from app.security import create_access_token
 
 
 async def _get(path: str) -> httpx.Response:
+    token = create_access_token("developer", "developer")
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(
         transport=transport, base_url="http://testserver"
     ) as client:
-        return await client.get(path)
+        return await client.get(path, headers={"Authorization": f"Bearer {token}"})
 
 
 def test_system_info_endpoint_returns_real_structure() -> None:

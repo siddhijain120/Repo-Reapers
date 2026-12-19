@@ -1,15 +1,23 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Archive,
+  Check,
+  CheckCircle2,
+  Copy,
   Download,
+  ExternalLink,
   FileJson,
   FileText,
   Loader2,
+  PackageCheck,
 } from "lucide-react";
 import {
   downloadCompanionZip,
+  downloadReproducibleZip,
   downloadUnifiedPdf,
+  exportEnvironment,
   fetchReport,
+  getBadgeSvgUrl,
 } from "../api/client";
 import { StatusBadge } from "./StatusBadge";
 
@@ -39,6 +47,18 @@ export function ReportsScreen({
   const [busyKey, setBusyKey] = useState("");
   const [notice, setNotice] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
+  const [exportResult, setExportResult] = useState(null);
+  const [selectedExportFile, setSelectedExportFile] = useState("Dockerfile");
+  const [copiedBadge, setCopiedBadge] = useState(false);
+
+  useEffect(() => {
+    setExportResult(null);
+    if (analysis?.run_id && !analysis.isDemo && !analysis.isFallback) {
+      exportEnvironment(analysis.run_id)
+        .then((data) => setExportResult(data))
+        .catch(() => null);
+    }
+  }, [analysis?.run_id, analysis?.isDemo, analysis?.isFallback, recoveryResult]);
 
   if (!analysis) {
     return (
@@ -282,6 +302,147 @@ python -m venv .venv
 pip install -r requirements.txt
 ${verifiedCmd}`}
           </pre>
+        </div>
+
+        {/* R3: Reproducible Environment Export (Dockerfile, lockfile, devcontainer.json, Codespaces, Badge) */}
+        <div className="mt-5 space-y-3 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-inset)] p-4 sm:p-5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
+            <div>
+              <div className="flex items-center gap-2 font-bold text-[var(--text-primary)]">
+                <PackageCheck className="h-4 w-4 text-[var(--accent-lime)]" />
+                <span>Reproducible Environment Export (DevContainers Spec)</span>
+                {(recoveryResult?.verified || executeResult?.execution_status === "success" || exportResult?.run_succeeded) && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-lime-border)] bg-[var(--accent-lime-soft)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent-lime)]">
+                    <CheckCircle2 className="h-3 w-3" />
+                    Runs Successfully
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-[var(--text-muted)]">
+                Export <code className="font-mono">Dockerfile</code>,{" "}
+                <code className="font-mono">requirements.txt</code> / lock file,{" "}
+                <code className="font-mono">.devcontainer/devcontainer.json</code>, and
+                one-click Codespaces launch instructions to run on another laptop.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={busyKey === "r3-export" || analysis.isDemo}
+                onClick={() =>
+                  handleAction("r3-export", async () => {
+                    const data = await exportEnvironment(analysis.run_id);
+                    setExportResult(data);
+                    return { filename: "reproducible export manifest" };
+                  })
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-lime)] px-3.5 py-2 font-semibold text-[var(--accent-lime-text)] hover:bg-[var(--accent-lime-hover)] disabled:opacity-50"
+              >
+                {busyKey === "r3-export" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <PackageCheck className="h-3.5 w-3.5" />
+                )}
+                Generate Export Files
+              </button>
+              <button
+                type="button"
+                disabled={busyKey === "r3-zip" || analysis.isDemo}
+                onClick={() =>
+                  handleAction("r3-zip", () => downloadReproducibleZip(analysis.run_id))
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-3.5 py-2 font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
+              >
+                {busyKey === "r3-zip" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Download className="h-3.5 w-3.5" />
+                )}
+                Download Laptop Bundle (.zip)
+              </button>
+            </div>
+          </div>
+
+          {exportResult && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={exportResult.links?.codespaces_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--accent-info-border)] bg-[var(--accent-info-soft)] px-3 py-1.5 font-semibold text-[var(--accent-info)] hover:opacity-90"
+                >
+                  Open in GitHub Codespaces
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+                <a
+                  href={exportResult.links?.vscode_devcontainer_url}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+                >
+                  Open in VS Code Dev Container
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3.5 py-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-[var(--text-muted)]">Verified Status Badge:</span>
+                  <img
+                    src={getBadgeSvgUrl(analysis.run_id)}
+                    alt={`Envix badge for ${analysis.repo_name}`}
+                    className="h-5"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(exportResult.badge_markdown || "");
+                    setCopiedBadge(true);
+                    setTimeout(() => setCopiedBadge(false), 1800);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-default)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+                >
+                  {copiedBadge ? (
+                    <Check className="h-3 w-3 text-[var(--accent-lime)]" />
+                  ) : (
+                    <Copy className="h-3 w-3" />
+                  )}
+                  {copiedBadge ? "Copied Markdown" : "Copy Badge Markdown"}
+                </button>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {(exportResult.exported_file_names || []).map((fname) => (
+                  <button
+                    key={fname}
+                    type="button"
+                    onClick={() => setSelectedExportFile(fname)}
+                    className={`rounded-lg border px-2.5 py-1 font-mono text-[11px] ${
+                      selectedExportFile === fname
+                        ? "border-[var(--accent-lime)] bg-[var(--accent-lime-soft)] font-semibold text-[var(--accent-lime)]"
+                        : "border-[var(--border-default)] bg-[var(--bg-card)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {fname}
+                  </button>
+                ))}
+              </div>
+
+              {exportResult.files?.[selectedExportFile] && (
+                <div className="overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]">
+                  <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-3.5 py-2">
+                    <span className="font-mono font-semibold text-[var(--text-primary)]">
+                      {selectedExportFile}
+                    </span>
+                  </div>
+                  <pre className="max-h-56 overflow-auto p-3.5 font-mono text-[11px] text-[var(--text-primary)]">
+                    {exportResult.files[selectedExportFile]}
+                  </pre>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

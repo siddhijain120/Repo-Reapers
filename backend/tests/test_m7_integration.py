@@ -11,23 +11,28 @@ import httpx
 
 from ai import groq_assistant
 from app.main import app
+from app.security import create_access_token
 from docker_manager import compatibility, environment_builder
 
 
 async def _get(path: str) -> httpx.Response:
+    token = create_access_token("developer", "developer")
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(
         transport=transport, base_url="http://testserver"
     ) as client:
-        return await client.get(path)
+        return await client.get(path, headers={"Authorization": f"Bearer {token}"})
 
 
 async def _post(path: str, json_body: dict) -> httpx.Response:
+    token = create_access_token("developer", "developer")
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(
         transport=transport, base_url="http://testserver"
     ) as client:
-        return await client.post(path, json=json_body)
+        return await client.post(
+            path, json=json_body, headers={"Authorization": f"Bearer {token}"}
+        )
 
 
 def test_prepare_returns_503_when_docker_unavailable(tmp_path: Path) -> None:
