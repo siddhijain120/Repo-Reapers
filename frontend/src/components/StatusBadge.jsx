@@ -1,3 +1,4 @@
+import { localLabel } from "../i18n";
 /**
  * Shared status badge using Envix's consistent status vocabulary:
  * detected, inferred, verified, unknown, failed, running, pending, demo.
@@ -51,7 +52,7 @@ export function StatusBadge({ status = "unknown", label }) {
       <span
         className={`h-1.5 w-1.5 rounded-full ${dotColors[normalized] || dotColors.unknown}`}
       />
-      <span>{label || normalized}</span>
+      <span>{localLabel(label || normalized)}</span>
     </span>
   );
 }

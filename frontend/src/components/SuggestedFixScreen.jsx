@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+import { AlertMessage, ReadAloud } from "./ReadAloud";
 import { useMemo, useState } from "react";
 import {
   CheckCircle2,
@@ -53,13 +55,13 @@ export function SuggestedFixScreen({
       <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-8 text-center text-xs space-y-4">
         <p className="text-sm font-semibold text-[var(--text-primary)]">
           {alreadyPassed
-            ? "No fixes needed — your project already passed!"
-            : "No code fix has been generated yet."}
+            ? t("noFixesNeededYourProjectAlready")
+            : t("noCodeFixHasBeenGenerated")}
         </p>
         <p className="mx-auto max-w-md text-[var(--text-muted)]">
           {alreadyPassed
-            ? "Your project installed and ran cleanly in Step 2. You can view the verified output or download your PDF reports."
-            : "Go to Step 2 (Test & Diagnose), run the project, and click Explain Error & Suggest Fix if anything fails."}
+            ? t("yourProjectInstalledAndRanCleanly")
+            : t("goToStep2TestDiagnose")}
         </p>
         <div className="flex flex-wrap justify-center gap-2.5 pt-1">
           {alreadyPassed ? (
@@ -69,14 +71,14 @@ export function SuggestedFixScreen({
                 onClick={onGoToVerify}
                 className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] px-4 py-2 font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
               >
-                View Verification Result
+                {t("viewVerificationResult")}
               </button>
               <button
                 type="button"
                 onClick={onGoToReports}
                 className="rounded-xl bg-[var(--accent-lime)] px-4 py-2 font-semibold text-[var(--accent-lime-text)] hover:bg-[var(--accent-lime-hover)]"
               >
-                Download Reports
+                {t("downloadReports")}
               </button>
             </>
           ) : (
@@ -85,7 +87,7 @@ export function SuggestedFixScreen({
               onClick={onBackToDiagnosis}
               className="rounded-xl bg-[var(--accent-lime)] px-4 py-2 font-semibold text-[var(--accent-lime-text)] hover:bg-[var(--accent-lime-hover)]"
             >
-              Back to Step 2: Test &amp; Diagnose
+              {t("backToStep2TestDiagnose")}
             </button>
           )}
         </div>
@@ -115,15 +117,14 @@ export function SuggestedFixScreen({
                 </span>
               </div>
               <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                Review the proposed change below before Envix touches the
-                container build.
+                {t("reviewTheProposedChangeBelowBefore")}
               </p>
             </div>
           </div>
 
           <StatusBadge
             status={attemptsExhausted ? "failed" : "inferred"}
-            label={`attempt ${attemptsUsed}/${maxAttempts}`}
+            label={t("attempt447", attemptsUsed, maxAttempts)}
           />
         </div>
 
@@ -149,9 +150,9 @@ export function SuggestedFixScreen({
         {/* Real Green/Red Code Diff Viewer */}
         <div className="mt-4 overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)]">
           <div className="flex items-center justify-between border-b border-[var(--border-default)] bg-[var(--bg-sidebar)] px-3.5 py-2 font-mono text-[11px] text-[var(--text-muted)]">
-            <span>Unified Diff • {activeFile.filename}</span>
+            <span>{t("unifiedDiff")} {activeFile.filename}</span>
             <span>
-              {diff.lines.length} line(s)
+              {diff.lines.length} {t("lineS")}
             </span>
           </div>
           <div className="max-h-80 overflow-auto font-mono text-xs leading-relaxed">
@@ -168,12 +169,12 @@ export function SuggestedFixScreen({
               return (
                 <div
                   key={i}
-                  className={`grid grid-cols-[44px_44px_20px_1fr] items-start px-2 py-0.5 ${rowBg}`}
+                  className={`grid grid-cols-[30px_30px_14px_minmax(0,1fr)] sm:grid-cols-[44px_44px_20px_minmax(0,1fr)] items-start px-2 py-0.5 ${rowBg}`}
                 >
-                  <span className="select-none pr-2 text-right text-[11px] opacity-55">
+                  <span className="select-none pr-2 text-right text-[11px] text-[var(--text-secondary)]">
                     {line.oldLine ?? ""}
                   </span>
-                  <span className="select-none pr-2 text-right text-[11px] opacity-55">
+                  <span className="select-none pr-2 text-right text-[11px] text-[var(--text-secondary)]">
                     {line.newLine ?? ""}
                   </span>
                   <span className="select-none font-bold">{prefix}</span>
@@ -190,16 +191,17 @@ export function SuggestedFixScreen({
         <div className="mt-5 rounded-xl border border-[var(--accent-lime-border)] bg-[var(--accent-lime-soft)] p-4 text-xs">
           <div className="flex items-center gap-2 font-semibold text-[var(--accent-lime)]">
             <ShieldCheck className="h-4 w-4" />
-            Why this fix?
+            {t("whyThisFix")}
           </div>
           <p className="mt-1.5 leading-relaxed text-[var(--text-primary)]">
             {diagnosisResult.why_fix_works ||
               activeFile.explanation ||
               diagnosisResult.suggested_fix}
           </p>
+          <ReadAloud auto text={[t("whyThisFix"), diagnosisResult.why_fix_works || activeFile.explanation, diagnosisResult.suggested_fix].filter(Boolean).join(". ")} />
           {diagnosisResult.suggested_fix && (
             <p className="mt-1.5 text-[var(--text-secondary)]">
-              <strong>Summary:</strong> {diagnosisResult.suggested_fix}
+              <strong>{t("summary")}</strong> {diagnosisResult.suggested_fix}
             </p>
           )}
         </div>
@@ -215,20 +217,20 @@ export function SuggestedFixScreen({
               className="h-4 w-4 rounded accent-[var(--accent-lime)]"
             />
             <span>
-              I have reviewed the diff above and explicitly approve applying
-              this fix in the isolated Docker workspace.
+              {t("iHaveReviewedTheDiffAbove")}
             </span>
           </label>
 
           {recoveryError && (
             <div className="rounded-xl border border-[var(--accent-red-border)] bg-[var(--accent-red-soft)] p-3 text-xs text-[var(--accent-red)]">
-              {recoveryError}
+              <AlertMessage message={recoveryError} />
             </div>
           )}
 
           {rejectedNotice && (
             <div className="rounded-xl border border-[var(--accent-amber-border)] bg-[var(--accent-amber-soft)] p-3 text-xs text-[var(--accent-amber)]">
-              Fix rejected. No changes were applied to your container or files.
+              <span role="status">{t("fixRejectedNoChangesWereApplied")}</span>
+              <ReadAloud auto text={t("fixRejectedNoChangesWereApplied")} />
             </div>
           )}
 
@@ -245,17 +247,17 @@ export function SuggestedFixScreen({
               {isRecovering ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Applying Fix &amp; Preparing Report...
+                  {t("applyingFixPreparingReport")}
                 </>
               ) : attemptsExhausted ? (
                 <>
                   <CheckCircle2 className="h-4 w-4" />
-                  Max Retries Reached (3/3)
+                  {t("maxRetriesReached33")}
                 </>
               ) : (
                 <>
                   <RefreshCw className="h-4 w-4" />
-                  Approve Fix &amp; Generate Report
+                  {t("approveFixGenerateReport")}
                 </>
               )}
             </button>
@@ -270,7 +272,7 @@ export function SuggestedFixScreen({
               className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--accent-red-border)] bg-[var(--accent-red-soft)] px-4 py-2.5 text-xs font-semibold text-[var(--accent-red)] transition hover:opacity-90"
             >
               <XCircle className="h-4 w-4" />
-              Reject
+              {t("reject")}
             </button>
           </div>
         </div>

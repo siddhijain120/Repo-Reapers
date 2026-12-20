@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useState } from "react";
 import {
   Activity,
@@ -14,11 +15,11 @@ import { getInitials } from "../utils/storage";
 import { EnvixLogo } from "./EnvixLogo";
 
 const NAV_ITEMS = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "new-analysis", label: "+ New Analysis", icon: Plus, isPrimaryCta: true },
-  { id: "runs", label: "Runs", icon: Activity },
-  { id: "history", label: "History", icon: History },
-  { id: "settings", label: "Settings", icon: Settings },
+  { id: "overview", label: "overview", icon: LayoutDashboard },
+  { id: "new-analysis", label: "newAnalysisLink", icon: Plus, isPrimaryCta: true },
+  { id: "runs", label: "runs", icon: Activity },
+  { id: "history", label: "history", icon: History },
+  { id: "settings", label: "settings", icon: Settings },
 ];
 
 export function WorkspaceSidebar({
@@ -34,8 +35,8 @@ export function WorkspaceSidebar({
 }) {
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
-  const displayName = profile?.name || "Siddhi";
-  const displayEmail = profile?.email || "local@envix.dev";
+  const displayName = profile?.name || t("profile");
+  const displayEmail = profile?.email || "";
   const initials = getInitials(displayName);
 
   const handleNavClick = (id) => {
@@ -53,8 +54,8 @@ export function WorkspaceSidebar({
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-[var(--border-default)] bg-[var(--bg-sidebar)] transition-transform duration-200 lg:static lg:translate-x-0 ${
-          mobileOpen ? "translate-x-0" : "-translate-x-full"
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-[var(--border-default)] bg-[var(--bg-sidebar)] transition-transform duration-200 lg:visible lg:static lg:translate-x-0 ${
+          mobileOpen ? "translate-x-0" : "invisible -translate-x-full"
         }`}
       >
         {/* Brand Header */}
@@ -62,7 +63,7 @@ export function WorkspaceSidebar({
           <button
             type="button"
             onClick={onGoLanding}
-            title="Return to Landing Page"
+            title={t("returnToLandingPage")}
             className="text-left transition hover:opacity-85"
           >
             <EnvixLogo size="md" showTag />
@@ -70,6 +71,7 @@ export function WorkspaceSidebar({
           <button
             type="button"
             onClick={onCloseMobile}
+            aria-label={t("close")}
             className="rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] lg:hidden"
           >
             <X className="h-4 w-4" />
@@ -77,7 +79,7 @@ export function WorkspaceSidebar({
         </div>
 
         {/* Navigation Links */}
-        <nav className="flex-1 space-y-1.5 px-3 py-4">
+        <nav className="overflow-y-auto flex-1 space-y-1.5 px-3 py-4">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activeNav === item.id;
@@ -86,6 +88,7 @@ export function WorkspaceSidebar({
               return (
                 <button
                   key={item.id}
+                  aria-current={isActive ? "page" : undefined}
                   type="button"
                   onClick={() => handleNavClick(item.id)}
                   className={`flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold transition ${
@@ -95,7 +98,7 @@ export function WorkspaceSidebar({
                   }`}
                 >
                   <Icon className="h-4 w-4" />
-                  <span>{item.label}</span>
+                  <span>{t(item.label)}</span>
                 </button>
               );
             }
@@ -103,6 +106,7 @@ export function WorkspaceSidebar({
             return (
               <button
                 key={item.id}
+                aria-current={isActive ? "page" : undefined}
                 type="button"
                 onClick={() => handleNavClick(item.id)}
                 className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-medium transition ${
@@ -117,7 +121,7 @@ export function WorkspaceSidebar({
                       isActive ? "text-[var(--accent-lime)]" : ""
                     }`}
                   />
-                  <span>{item.label}</span>
+                  <span>{t(item.label)}</span>
                 </span>
                 {item.id === "runs" && hasActiveRun && (
                   <span className="h-2 w-2 rounded-full bg-[var(--accent-lime)]" />
@@ -141,7 +145,7 @@ export function WorkspaceSidebar({
                 className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
               >
                 <User className="h-3.5 w-3.5 text-[var(--accent-lime)]" />
-                Profile
+                {t("profile")}
               </button>
               <button
                 type="button"
@@ -153,7 +157,7 @@ export function WorkspaceSidebar({
                 className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
               >
                 <Settings className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-                Settings
+                {t("settings")}
               </button>
               <div className="my-1 border-t border-[var(--border-subtle)]" />
               <button
@@ -165,13 +169,14 @@ export function WorkspaceSidebar({
                 className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[var(--accent-red)] hover:bg-[var(--accent-red-soft)]"
               >
                 <LogOut className="h-3.5 w-3.5" />
-                Logout
+                {t("logout")}
               </button>
             </div>
           )}
 
           <button
             type="button"
+            aria-expanded={profileMenuOpen}
             onClick={() => setProfileMenuOpen((v) => !v)}
             className="flex w-full items-center justify-between gap-2.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-2 text-left transition hover:bg-[var(--bg-hover)]"
           >

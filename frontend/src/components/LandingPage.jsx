@@ -1,3 +1,6 @@
+import { t, LanguageSwitcher } from "../i18n";
+import { useState } from "react";
+import { OnboardingTour } from "./OnboardingTour";
 import {
   ArrowRight,
   FileCheck2,
@@ -13,31 +16,31 @@ import { EnvixLogo } from "./EnvixLogo";
 const HIGHLIGHTS = [
   {
     icon: Search,
-    title: "Detect Issues",
+    title: "detectIssues",
     description:
-      "Safely clones public GitHub repositories or ZIP uploads to map dependencies, entry points, and missing requirements without running untrusted code.",
-    tag: "Static + Sandbox",
+      "safelyClonesPublicGitHubRepositoriesOr",
+    tag: "staticSandbox",
   },
   {
     icon: Sparkles,
-    title: "Suggest Fixes",
+    title: "suggestFixes",
     description:
-      "Sanitizes install and runtime logs, pinpoints the root cause with Groq AI, and displays a clean green/red code diff for you to review.",
-    tag: "Human-in-the-Loop",
+      "sanitizesInstallAndRuntimeLogsPinpoints",
+    tag: "humanInTheLoop",
   },
   {
     icon: RefreshCw,
-    title: "Recover & Verify",
+    title: "recoverVerify",
     description:
-      "Only after you approve, Envix applies the patch inside an isolated Docker container, reinstalls dependencies, and verifies exit code 0.",
-    tag: "Up to 3 Retries",
+      "onlyAfterYouApproveEnvixApplies",
+    tag: "upTo3Retries",
   },
   {
     icon: FileCheck2,
-    title: "Get Reports",
+    title: "getReports",
     description:
-      "Export a Fix Report PDF, a Setup & Run Commands PDF, a Companion ZIP with patched files, and a structured JSON run summary.",
-    tag: "PDF + ZIP Export",
+      "exportAFixReportPDFA",
+    tag: "pdfZIPExport",
   },
 ];
 
@@ -45,25 +48,26 @@ export function LandingPage({
   theme,
   onToggleTheme,
   onGetStarted,
-  onViewDemo,
   onGoSignIn,
   onGoRegister,
   profile,
   backendConnected,
 }) {
+  const [preview, setPreview] = useState(false);
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      {/* Public Top Navigation */}
+      {preview && <OnboardingTour onClose={() => setPreview(false)} />}
       <header className="border-b border-[var(--border-default)] bg-[var(--bg-sidebar)]/80 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
             <EnvixLogo size="md" showTag />
             <span className="hidden rounded-full border border-[var(--border-default)] bg-[var(--bg-card)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-muted)] sm:inline-flex">
-              by Repo Reapers
+              {t("byRepoReapers")}
             </span>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <LanguageSwitcher />
+          <nav className="flex flex-wrap items-center gap-2.5">
             <span
               className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] sm:inline-flex ${
                 backendConnected
@@ -76,28 +80,29 @@ export function LandingPage({
                   backendConnected ? "bg-[var(--accent-lime)]" : "bg-[var(--text-muted)]"
                 }`}
               />
-              {backendConnected ? "Agent Ready" : "Agent Offline"}
+              {backendConnected ? t("agentReady") : t("agentOffline")}
             </span>
 
             <button
               type="button"
               onClick={onToggleTheme}
+              aria-label={theme === "dark" ? t("sunlight") : t("sundown")}
               title={
                 theme === "dark"
-                  ? "Switch to Sunlight (Light) mode"
-                  : "Switch to Sundown (Dark) mode"
+                  ? t("switchToSunlightLightMode")
+                  : t("switchToSundownDarkMode")
               }
               className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)]"
             >
               {theme === "dark" ? (
                 <>
                   <Sun className="h-3.5 w-3.5 text-[var(--accent-amber)]" />
-                  <span className="hidden sm:inline">Sunlight</span>
+                  <span className="hidden sm:inline">{t("sunlight")}</span>
                 </>
               ) : (
                 <>
                   <Moon className="h-3.5 w-3.5 text-[var(--accent-info)]" />
-                  <span className="hidden sm:inline">Sundown</span>
+                  <span className="hidden sm:inline">{t("sundown")}</span>
                 </>
               )}
             </button>
@@ -108,7 +113,7 @@ export function LandingPage({
                 onClick={onGetStarted}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-lime)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent-lime-text)] transition hover:bg-[var(--accent-lime-hover)]"
               >
-                Open Workspace
+                {t("openWorkspace")}
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             ) : (
@@ -118,18 +123,18 @@ export function LandingPage({
                   onClick={onGoSignIn}
                   className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)]"
                 >
-                  Sign In
+                  {t("signIn")}
                 </button>
                 <button
                   type="button"
                   onClick={onGoRegister}
                   className="hidden rounded-lg bg-[var(--accent-lime)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-lime-text)] transition hover:bg-[var(--accent-lime-hover)] sm:inline-flex"
                 >
-                  Register
+                  {t("register")}
                 </button>
               </>
             )}
-          </div>
+          </nav>
         </div>
       </header>
 
@@ -138,18 +143,15 @@ export function LandingPage({
         <div className="mx-auto max-w-3xl text-center">
           <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[var(--accent-lime-border)] bg-[var(--accent-lime-soft)] px-3.5 py-1 text-xs font-medium text-[var(--accent-lime)]">
             <span className="font-mono font-bold">&gt;&gt;</span>
-            <span>AI-Powered Environment Recovery Platform</span>
+            <span>{t("aiPoweredEnvironmentRecoveryPlatform")}</span>
           </div>
 
           <h1 className="text-4xl font-extrabold tracking-tight text-[var(--text-primary)] sm:text-5xl">
-            Fix, Setup and Run Your Projects Faster
+            {t("fixSetupAndRunYourProjects")}
           </h1>
 
           <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-[var(--text-muted)] sm:text-lg">
-            Stop losing hours to broken <code className="font-mono text-[var(--text-primary)]">requirements.txt</code> files,
-            Python mismatches, and cryptic tracebacks. Envix inspects your repo in
-            an isolated Docker sandbox, explains what broke, and lets you
-            approve verified fixes before downloading ready-to-run reports.
+            {t("stopLosingHoursToBroken")} <code className="font-mono text-[var(--text-primary)]">requirements.txt</code> {t("filesPythonMismatchesAndCrypticTracebacks")}
           </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
@@ -158,17 +160,17 @@ export function LandingPage({
               onClick={onGetStarted}
               className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-lime)] px-6 py-3 text-sm font-semibold text-[var(--accent-lime-text)] shadow-sm transition hover:bg-[var(--accent-lime-hover)]"
             >
-              Get Started
+              {t("getStarted")}
               <ArrowRight className="h-4 w-4" />
             </button>
 
             <button
               type="button"
-              onClick={onViewDemo}
+              onClick={() => setPreview(true)}
               className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-6 py-3 text-sm font-semibold text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)]"
             >
               <Play className="h-4 w-4 text-[var(--accent-lime)]" />
-              View Demo
+              {t("tour")}
             </button>
           </div>
         </div>
@@ -179,7 +181,7 @@ export function LandingPage({
             const Icon = item.icon;
             return (
               <div
-                key={item.title}
+                key={t(item.title)}
                 className="flex flex-col justify-between rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-5 transition hover:border-[var(--accent-lime-border)]"
               >
                 <div>
@@ -192,16 +194,16 @@ export function LandingPage({
                     </span>
                   </div>
                   <h2 className="text-base font-semibold text-[var(--text-primary)]">
-                    {item.title}
+                    {t(item.title)}
                   </h2>
                   <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
-                    {item.description}
+                    {t(item.description)}
                   </p>
                 </div>
 
                 <div className="mt-5 border-t border-[var(--border-subtle)] pt-3">
                   <span className="font-mono text-[11px] font-medium text-[var(--accent-lime)]">
-                    {item.tag}
+                    {t(item.tag)}
                   </span>
                 </div>
               </div>
@@ -211,9 +213,9 @@ export function LandingPage({
 
         {/* Footer Attribution */}
         <footer className="mt-16 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-6 text-xs text-[var(--text-muted)]">
-          <span>Built by Team Repo Reapers for the 48-Hour Hackathon</span>
+          <span>{t("builtByTeamRepoReapersFor")}</span>
           <span className="font-mono">
-            Docker-isolated • Approval-gated • Secret-sanitized
+            {t("dockerIsolatedApprovalGatedSecretSanitized")}
           </span>
         </footer>
       </main>

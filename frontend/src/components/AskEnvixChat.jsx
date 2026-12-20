@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+import { ReadAloud } from "./ReadAloud";
 import { useState } from "react";
 import { Loader2, MessageSquare, Send, Sparkles, X } from "lucide-react";
 import { chatAboutRun } from "../api/client";
@@ -16,18 +18,18 @@ export function AskEnvixChat({
 
   if (!analysis?.run_id) return null;
 
-  const repoName = analysis.repo_name || "this project";
+  const repoName = analysis.repo_name || t("thisProject");
   const syncedParts = [
-    "scan",
-    prepareResult ? "install logs" : null,
-    executeResult ? "run output" : null,
-    diagnosisResult ? "AI diagnosis" : null,
-    recoveryAttempts?.length ? `${recoveryAttempts.length} retry` : null,
+    t("scan"),
+    prepareResult ? t("installLogs") : null,
+    executeResult ? t("runOutput") : null,
+    diagnosisResult ? t("aiDiagnosis") : null,
+    recoveryAttempts?.length ? t("retry", recoveryAttempts.length) : null,
   ].filter(Boolean);
   const quickQuestions = [
-    `What does ${repoName} actually do?`,
-    "Why did it fail and how does the fix help?",
-    "How do I run this on my own computer?",
+    t("whatDoesActuallyDo", repoName),
+    t("whyDidItFailAndHow"),
+    t("howDoIRunThisOn"),
   ];
 
   const sendQuestion = async (text) => {
@@ -49,7 +51,7 @@ export function AskEnvixChat({
         ...nextHistory,
         {
           role: "assistant",
-          content: res.answer || "I couldn't generate an answer right now.",
+          content: res.answer || t("iCouldnTGenerateAnAnswer"),
         },
       ]);
     } catch (err) {
@@ -59,8 +61,8 @@ export function AskEnvixChat({
           role: "assistant",
           content:
             err instanceof Error
-              ? `Sorry, I ran into an issue: ${err.message}`
-              : "Sorry, I couldn't reach the AI assistant right now.",
+              ? t("sorryIRanIntoAnIssue", err.message)
+              : t("sorryICouldnTReachThe"),
         },
       ]);
     } finally {
@@ -77,23 +79,23 @@ export function AskEnvixChat({
           className="inline-flex items-center gap-2 rounded-full bg-[var(--accent-lime)] px-4 py-3 text-xs font-bold text-[var(--accent-lime-text)] shadow-lg transition hover:bg-[var(--accent-lime-hover)]"
         >
           <MessageSquare className="h-4 w-4" />
-          Ask Envix AI
+          {t("askEnvixAI")}
         </button>
       </div>
     );
   }
 
   return (
-    <div className="fixed bottom-5 right-5 z-30 flex w-[360px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-2xl">
+    <div className="fixed bottom-4 right-4 z-30 max-h-[85dvh] flex w-[360px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] shadow-2xl">
       <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-inset)] px-4 py-3">
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-[var(--accent-lime)]" />
           <div>
             <p className="text-xs font-bold text-[var(--text-primary)]">
-              Ask Envix AI
+              {t("askEnvixAI")}
             </p>
             <p className="text-[11px] text-[var(--text-muted)]">
-              Synced: {syncedParts.join(" • ")}
+              {t("synced")} {syncedParts.join(" • ")}
             </p>
           </div>
         </div>
@@ -101,18 +103,17 @@ export function AskEnvixChat({
           type="button"
           onClick={() => setOpen(false)}
           className="rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-          aria-label="Close Ask Envix chat"
+          aria-label={t("closeAskEnvixChat")}
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      <div className="max-h-72 space-y-2.5 overflow-y-auto p-3.5 text-xs">
+      <div role="log" aria-label={t("askEnvixAI")} className="max-h-72 space-y-2.5 overflow-y-auto p-3.5 text-xs">
         {messages.length === 0 ? (
           <div className="space-y-2.5">
             <p className="text-[var(--text-secondary)]">
-              Not sure what this repository does or how to run it? Pick a quick
-              question or type your own:
+              {t("notSureWhatThisRepositoryDoes")}
             </p>
             <div className="flex flex-col gap-1.5">
               {quickQuestions.map((q) => (
@@ -138,13 +139,14 @@ export function AskEnvixChat({
               }`}
             >
               {msg.content}
+              {msg.role === "assistant" && <ReadAloud text={msg.content} />}
             </div>
           ))
         )}
         {sending && (
           <div className="mr-4 inline-flex items-center gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] px-3 py-2 text-[var(--text-muted)]">
             <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent-lime)]" />
-            Thinking...
+            {t("thinking")}
           </div>
         )}
       </div>
@@ -156,11 +158,11 @@ export function AskEnvixChat({
         }}
         className="flex items-center gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-inset)] p-2.5"
       >
-        <input
+        <input aria-label={t("askAboutThisProject")}
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask about this project..."
+          placeholder={t("askAboutThisProject")}
           disabled={sending}
           className="flex-1 rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent-lime)] focus:outline-none"
         />
@@ -168,7 +170,7 @@ export function AskEnvixChat({
           type="submit"
           disabled={!input.trim() || sending}
           className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent-lime)] text-[var(--accent-lime-text)] hover:bg-[var(--accent-lime-hover)] disabled:opacity-50"
-          aria-label="Send question"
+          aria-label={t("sendQuestion")}
         >
           <Send className="h-3.5 w-3.5" />
         </button>

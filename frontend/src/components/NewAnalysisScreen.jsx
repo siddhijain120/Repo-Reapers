@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+import { AlertMessage } from "./ReadAloud";
 import { useRef, useState } from "react";
 import {
   ArrowRight,
@@ -11,7 +13,7 @@ import {
 } from "lucide-react";
 
 const PYTHON_VERSIONS = [
-  { value: "", label: "Auto-detect (default 3.11)" },
+  { value: "", label: "autoDetectDefault311" },
   { value: "3.9", label: "Python 3.9" },
   { value: "3.10", label: "Python 3.10" },
   { value: "3.11", label: "Python 3.11" },
@@ -20,7 +22,7 @@ const PYTHON_VERSIONS = [
 ];
 
 const NODE_VERSIONS = [
-  { value: "auto", label: "Auto-detect" },
+  { value: "auto", label: "autoDetect" },
   { value: "18", label: "Node.js 18 LTS" },
   { value: "20", label: "Node.js 20 LTS" },
   { value: "22", label: "Node.js 22" },
@@ -60,19 +62,19 @@ export function NewAnalysisScreen({
     if (sourceTab === "github") {
       const trimmed = repoUrl.trim();
       if (!trimmed) {
-        setClientError("Please paste a public GitHub repository URL first.");
+        setClientError(t("pleasePasteAPublicGitHubRepository"));
         return;
       }
       if (!/^https:\/\/github\.com\/[^/\s]+\/[^/\s]+/i.test(trimmed)) {
         setClientError(
-          "Please enter a valid public GitHub URL like https://github.com/owner/repo"
+          t("pleaseEnterAValidPublicGitHub")
         );
         return;
       }
       onAnalyzeRepo(trimmed, options);
     } else {
       if (!zipFile) {
-        setClientError("Please select or drop a .zip archive first.");
+        setClientError(t("pleaseSelectOrDropAZip"));
         return;
       }
       onAnalyzeZip(zipFile, options);
@@ -87,7 +89,7 @@ export function NewAnalysisScreen({
       setClientError("");
       setZipFile(dropped);
     } else if (dropped) {
-      setClientError("Only .zip archives are supported for file upload.");
+      setClientError(t("onlyZipArchivesAreSupportedFor"));
     }
   };
 
@@ -96,21 +98,19 @@ export function NewAnalysisScreen({
       <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-6 sm:p-7">
         <div className="mb-6">
           <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--accent-lime)]">
-            Start Here • Safe Project Recovery
+            {t("startHereSafeProjectRecovery")}
           </span>
           <h2 className="mt-1 text-xl font-bold text-[var(--text-primary)]">
-            Paste a GitHub repo or upload a ZIP to fix &amp; run it
+            {t("pasteAGitHubRepoOrUpload")}
           </h2>
           <p className="mt-1 text-xs text-[var(--text-muted)]">
-            Envix reads your project safely, tests it in an isolated sandbox,
-            explains any errors in plain English, and builds one complete setup
-            PDF.
+            {t("envixReadsYourProjectSafelyTests")}
           </p>
         </div>
 
         {clientError && (
           <div className="mb-4 rounded-xl border border-[var(--accent-red-border)] bg-[var(--accent-red-soft)] p-3 text-xs text-[var(--accent-red)]">
-            {clientError}
+            <AlertMessage message={clientError} />
           </div>
         )}
 
@@ -118,6 +118,7 @@ export function NewAnalysisScreen({
         <div className="mb-5 grid grid-cols-2 gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] p-1">
           <button
             type="button"
+            aria-pressed={sourceTab === "github"}
             onClick={() => setSourceTab("github")}
             className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${
               sourceTab === "github"
@@ -126,10 +127,11 @@ export function NewAnalysisScreen({
             }`}
           >
             <Github className="h-4 w-4 text-[var(--accent-lime)]" />
-            GitHub Repository
+            {t("githubRepository")}
           </button>
           <button
             type="button"
+            aria-pressed={sourceTab === "zip"}
             onClick={() => setSourceTab("zip")}
             className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${
               sourceTab === "zip"
@@ -138,7 +140,7 @@ export function NewAnalysisScreen({
             }`}
           >
             <FileArchive className="h-4 w-4 text-[var(--accent-lime)]" />
-            Upload Project (ZIP)
+            {t("uploadProjectZIP")}
           </button>
         </div>
 
@@ -149,7 +151,7 @@ export function NewAnalysisScreen({
                 htmlFor="github-url-input"
                 className="mb-2 block text-xs font-medium text-[var(--text-secondary)]"
               >
-                Public GitHub Repository URL
+                {t("publicGitHubRepositoryURL")}
               </label>
               <input
                 id="github-url-input"
@@ -162,7 +164,7 @@ export function NewAnalysisScreen({
                 className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] px-4 py-3 font-mono text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-lime)] focus:outline-none"
               />
               <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-muted)]">
-                <span>Try a public repo:</span>
+                <span>{t("tryAPublicRepo")}</span>
                 {[
                   "https://github.com/pallets/flask",
                   "https://github.com/psf/requests",
@@ -180,8 +182,8 @@ export function NewAnalysisScreen({
             </div>
           ) : (
             <div>
-              <label className="mb-2 block text-xs font-medium text-[var(--text-secondary)]">
-                Project Archive (.zip)
+              <label htmlFor="zip-upload" className="mb-2 block text-xs font-medium text-[var(--text-secondary)]">
+                {t("projectArchiveZip")}
               </label>
               <div
                 onDragOver={(e) => {
@@ -190,6 +192,13 @@ export function NewAnalysisScreen({
                 }}
                 onDragLeave={() => setDragActive(false)}
                 onDrop={handleDrop}
+                role="button" tabIndex={0}
+                onKeyDown={event => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    fileInputRef.current?.click();
+                  }
+                }}
                 onClick={() => fileInputRef.current?.click()}
                 className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-10 text-center transition ${
                   dragActive
@@ -198,6 +207,7 @@ export function NewAnalysisScreen({
                 }`}
               >
                 <input
+                  id="zip-upload"
                   ref={fileInputRef}
                   type="file"
                   accept=".zip,application/zip"
@@ -213,17 +223,16 @@ export function NewAnalysisScreen({
                       {zipFile.name}
                     </p>
                     <p className="mt-1 text-xs text-[var(--text-muted)]">
-                      {Math.max(1, Math.round(zipFile.size / 1024))} KB • Click
-                      to replace
+                      {Math.max(1, Math.round(zipFile.size / 1024))} {t("kbClickToReplace")}
                     </p>
                   </>
                 ) : (
                   <>
                     <p className="text-sm font-medium text-[var(--text-primary)]">
-                      Drag &amp; drop your project <code className="font-mono">.zip</code> here
+                      {t("dragDropYourProject")} <code className="font-mono">.zip</code> {t("here")}
                     </p>
                     <p className="mt-1 text-xs text-[var(--text-muted)]">
-                      or click to browse from your computer
+                      {t("orClickToBrowseFromYour")}
                     </p>
                   </>
                 )}
@@ -240,7 +249,7 @@ export function NewAnalysisScreen({
             >
               <span className="flex items-center gap-2">
                 <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--accent-lime)]" />
-                Advanced Options (Runtime &amp; Timeout)
+                {t("advancedOptionsRuntimeTimeout")}
               </span>
               {showAdvanced ? (
                 <ChevronUp className="h-4 w-4 text-[var(--text-muted)]" />
@@ -256,7 +265,7 @@ export function NewAnalysisScreen({
                     htmlFor="adv-python"
                     className="mb-1.5 block text-[11px] font-medium text-[var(--text-muted)]"
                   >
-                    Python Version
+                    {t("pythonVersion")}
                   </label>
                   <select
                     id="adv-python"
@@ -266,7 +275,7 @@ export function NewAnalysisScreen({
                   >
                     {PYTHON_VERSIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
-                        {opt.label}
+                        {t(opt.label)}
                       </option>
                     ))}
                   </select>
@@ -277,7 +286,7 @@ export function NewAnalysisScreen({
                     htmlFor="adv-node"
                     className="mb-1.5 block text-[11px] font-medium text-[var(--text-muted)]"
                   >
-                    Node Version
+                    {t("nodeVersion")}
                   </label>
                   <select
                     id="adv-node"
@@ -287,7 +296,7 @@ export function NewAnalysisScreen({
                   >
                     {NODE_VERSIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
-                        {opt.label}
+                        {t(opt.label)}
                       </option>
                     ))}
                   </select>
@@ -298,7 +307,7 @@ export function NewAnalysisScreen({
                     htmlFor="adv-timeout"
                     className="mb-1.5 block text-[11px] font-medium text-[var(--text-muted)]"
                   >
-                    Timeout (5–120s)
+                    {t("timeout5120s")}
                   </label>
                   <input
                     id="adv-timeout"
@@ -323,14 +332,13 @@ export function NewAnalysisScreen({
               className="h-4 w-4 rounded accent-[var(--accent-lime)]"
             />
             <span>
-              I approve safely testing this project inside Envix&apos;s isolated
-              sandbox and automatically preparing an AI fix &amp; report.
+              {t("iApproveSafelyTestingThisProject")}
             </span>
           </label>
 
           {analysisError && (
             <div className="rounded-xl border border-[var(--accent-red-border)] bg-[var(--accent-red-soft)] p-3.5 text-xs text-[var(--accent-red)]">
-              {analysisError}
+              <AlertMessage message={analysisError} />
             </div>
           )}
 
@@ -346,11 +354,11 @@ export function NewAnalysisScreen({
               {isAnalyzing ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Analyzing Project...
+                  {t("analyzingProject")}
                 </>
               ) : (
                 <>
-                  Analyze Project
+                  {t("analyzeProject")}
                   <ArrowRight className="h-4 w-4" />
                 </>
               )}

@@ -117,3 +117,91 @@ html.dark {
   background: var(--border-default);
   border-radius: 9999px;
 }
+
+/* Keep the two themes legible on tinted cards, including small labels. */
+html.light, :root:not(.dark) {
+  --accent-lime: #38630b;
+  --accent-amber: #824900;
+  --accent-red: #a32121;
+  --text-muted: #505b4c;
+}
+html.dark {
+  --accent-red: #ff9494;
+  --text-muted: #b1b9af;
+}
+:where(main, header, nav, dialog, aside, section, form, .flex, .grid) > * {
+  min-width: 0;
+}
+body { overflow-wrap: anywhere; }
+:where(button, a, input, select, textarea, pre, img) { max-width: 100%; }
+button svg, input[type="checkbox"] { flex-shrink: 0; }
+:focus-visible {
+  outline: 3px solid var(--accent-info) !important;
+  outline-offset: 3px;
+}
+html:not([lang="en"]) :is(h1,h2,h3,p,button,span,label,select,div):not(.font-mono) {
+  letter-spacing: normal;
+  line-height: 1.55;
+}
+.language-picker, .voice-button {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  gap: .35rem;
+  padding: .22rem;
+  background: var(--bg-inset);
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  border-radius: .75rem;
+  font-size: .8rem;
+  font-weight: 600;
+}
+.language-picker button, .voice-button {
+  padding: .38rem .55rem;
+  min-height: 34px;
+  border-radius: .55rem;
+}
+.language-picker button[aria-pressed=true] {
+  background: var(--accent-lime);
+  color: var(--accent-lime-text);
+}
+.voice-button:hover, .language-picker button[aria-pressed=false]:hover {
+  background: var(--bg-hover);
+}
+.guide {
+  margin: auto;
+  width: min(29rem, calc(100% - 2rem));
+  max-height: 90dvh;
+  overflow-y: auto;
+  padding: clamp(1rem, 4vw, 1.6rem);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  border-radius: 1.25rem;
+  box-shadow: 0 24px 72px #0004;
+}
+.guide::backdrop { background: rgb(7 13 4 / .7); }
+body:has(dialog[open]) { overflow: hidden; }
+@media (max-width: 639px) {
+  header > div:has(> .language-picker) { gap: .6rem; }
+  header > div > .language-picker { order: 3; margin-inline: auto; }
+  header > .language-picker { order: 3; margin-inline: auto; }
+  header .truncate, main .truncate, pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .run-steps { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .run-steps button { padding-inline: .45rem; text-align: start; }
+  .run-steps button:last-child { grid-column: span 2; }
+  main:has(.run-steps) { padding-bottom: 6rem; }
+  .history-table, .history-table :is(tbody,tr) { display:block; }
+  .history-table thead { position:absolute; clip-path: inset(50%); width:1px; height:1px; overflow:hidden; }
+  .history-table td { display:grid; grid-template-columns: 40% minmax(0,1fr); gap:.25rem; padding:.5rem; }
+  .history-table td::before { content: attr(data-label); grid-row:span 2; color:var(--text-secondary); }
+  main :is(.flex,.inline-flex).justify-between { flex-wrap:wrap; gap:.5rem; }
+  main button { min-height: 40px; }
+  .history-table td > * { min-width: 0; }
+  .history-table td > span { justify-self: start; }
+  .guide .language-picker { gap:.15rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: .01ms !important; }
+}

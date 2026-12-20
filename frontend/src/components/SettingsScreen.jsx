@@ -1,12 +1,14 @@
+import { t, LanguageSwitcher, localLabel } from "../i18n";
+import { VoiceSetting } from "./ReadAloud";
 import { useState } from "react";
 import { Bell, Check, Moon, Palette, Sliders, Sun, User } from "lucide-react";
 import { API_BASE_URL } from "../api/client";
 
 const SUB_TABS = [
-  { id: "account", label: "Account", icon: User },
-  { id: "appearance", label: "Appearance", icon: Palette },
-  { id: "notifications", label: "Notifications", icon: Bell },
-  { id: "preferences", label: "Preferences", icon: Sliders },
+  { id: "account", label: "account", icon: User },
+  { id: "appearance", label: "appearance", icon: Palette },
+  { id: "notifications", label: "notifications", icon: Bell },
+  { id: "preferences", label: "preferences", icon: Sliders },
 ];
 
 export function SettingsScreen({
@@ -20,8 +22,8 @@ export function SettingsScreen({
   onSavePreferences,
   onClearHistory,
 }) {
-  const [name, setName] = useState(profile?.name || "Siddhi");
-  const [email, setEmail] = useState(profile?.email || "siddhi@reporeapers.dev");
+  const [name, setName] = useState(profile?.name || "");
+  const [email, setEmail] = useState(profile?.email || "");
   const [savedBanner, setSavedBanner] = useState("");
 
   const showSaved = (msg) => {
@@ -32,11 +34,11 @@ export function SettingsScreen({
   const handleSaveAccount = (e) => {
     e.preventDefault();
     onSaveProfile({
-      name: name.trim() || "Siddhi",
-      email: email.trim() || "local@envix.dev",
+      name: name.trim() || "",
+      email: email.trim() || "",
       team: "Repo Reapers",
     });
-    showSaved("Local profile saved.");
+    showSaved(t("localProfileSaved"));
   };
 
   return (
@@ -44,14 +46,17 @@ export function SettingsScreen({
       <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-5 sm:p-6">
         <div className="border-b border-[var(--border-subtle)] pb-4">
           <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--accent-lime)]">
-            Settings
+            {t("settings")}
           </span>
           <h2 className="mt-1 text-lg font-bold text-[var(--text-primary)]">
-            Workspace Configuration
+            {t("workspaceConfiguration")}
           </h2>
         </div>
 
-        {/* Sub-tabs */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <LanguageSwitcher />
+          <VoiceSetting />
+        </div>
         <div className="mt-4 flex flex-wrap gap-2 border-b border-[var(--border-subtle)] pb-4">
           {SUB_TABS.map((tab) => {
             const Icon = tab.icon;
@@ -59,6 +64,7 @@ export function SettingsScreen({
             return (
               <button
                 key={tab.id}
+                aria-pressed={active}
                 type="button"
                 onClick={() => onChangeSubTab(tab.id)}
                 className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
@@ -68,7 +74,7 @@ export function SettingsScreen({
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
-                {tab.label}
+                {t(tab.label)}
               </button>
             );
           })}
@@ -77,7 +83,7 @@ export function SettingsScreen({
         {savedBanner && (
           <div className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent-lime-border)] bg-[var(--accent-lime-soft)] px-3 py-1.5 text-xs font-medium text-[var(--accent-lime)]">
             <Check className="h-3.5 w-3.5" />
-            {savedBanner}
+            <span role="status">{localLabel(savedBanner)}</span>
           </div>
         )}
 
@@ -85,10 +91,10 @@ export function SettingsScreen({
         {activeSubTab === "account" && (
           <form onSubmit={handleSaveAccount} className="mt-5 max-w-md space-y-4 text-xs">
             <div>
-              <label className="mb-1.5 block font-medium text-[var(--text-secondary)]">
-                Display Name
+              <label htmlFor="pref-1" className="mb-1.5 block font-medium text-[var(--text-secondary)]">
+                {t("displayName")}
               </label>
-              <input
+              <input id="pref-1"
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -96,10 +102,10 @@ export function SettingsScreen({
               />
             </div>
             <div>
-              <label className="mb-1.5 block font-medium text-[var(--text-secondary)]">
-                Email
+              <label htmlFor="pref-2" className="mb-1.5 block font-medium text-[var(--text-secondary)]">
+                {t("email")}
               </label>
-              <input
+              <input id="pref-2"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -110,7 +116,7 @@ export function SettingsScreen({
               type="submit"
               className="rounded-xl bg-[var(--accent-lime)] px-4 py-2.5 font-semibold text-[var(--accent-lime-text)] hover:bg-[var(--accent-lime-hover)]"
             >
-              Save Profile
+              {t("saveProfile")}
             </button>
           </form>
         )}
@@ -122,7 +128,7 @@ export function SettingsScreen({
               type="button"
               onClick={() => {
                 onSetTheme("dark");
-                showSaved("Switched to Sundown (Dark) theme.");
+                showSaved(t("switchedToSundownDarkTheme"));
               }}
               className={`rounded-2xl border p-5 text-left transition ${
                 theme === "dark"
@@ -134,15 +140,15 @@ export function SettingsScreen({
                 <Moon className="h-5 w-5 text-[var(--accent-lime)]" />
                 {theme === "dark" && (
                   <span className="rounded-full bg-[var(--accent-lime)] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-lime-text)]">
-                    ACTIVE
+                    {t("active")}
                   </span>
                 )}
               </div>
               <div className="mt-3 text-sm font-bold text-[var(--text-primary)]">
-                Sundown (Graphite &amp; Lime)
+                {t("sundownGraphiteLime")}
               </div>
               <p className="mt-1 text-xs text-[var(--text-muted)]">
-                Deep graphite canvas (#0d100c) with signature lime accents (#a6f236).
+                {t("deepGraphiteCanvas0d100cWithSignature")}
               </p>
             </button>
 
@@ -150,7 +156,7 @@ export function SettingsScreen({
               type="button"
               onClick={() => {
                 onSetTheme("light");
-                showSaved("Switched to Sunlight (Light) theme.");
+                showSaved(t("switchedToSunlightLightTheme"));
               }}
               className={`rounded-2xl border p-5 text-left transition ${
                 theme === "light"
@@ -162,15 +168,15 @@ export function SettingsScreen({
                 <Sun className="h-5 w-5 text-[var(--accent-amber)]" />
                 {theme === "light" && (
                   <span className="rounded-full bg-[var(--accent-lime)] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-lime-text)]">
-                    ACTIVE
+                    {t("active")}
                   </span>
                 )}
               </div>
               <div className="mt-3 text-sm font-bold text-[var(--text-primary)]">
-                Sunlight (Clean Light)
+                {t("sunlightCleanLight")}
               </div>
               <p className="mt-1 text-xs text-[var(--text-muted)]">
-                Bright daytime surfaces with high-contrast olive-lime accents (#4d7c0f).
+                {t("brightDaytimeSurfacesWithHighContrast")}
               </p>
             </button>
           </div>
@@ -182,10 +188,10 @@ export function SettingsScreen({
             <label className="flex cursor-pointer items-center justify-between rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] p-4">
               <div>
                 <div className="font-semibold text-[var(--text-primary)]">
-                  Auto-advance after Analysis completes
+                  {t("autoAdvanceAfterAnalysisCompletes")}
                 </div>
                 <div className="mt-0.5 text-[var(--text-muted)]">
-                  Automatically open the Diagnosis view when repository inspection finishes.
+                  {t("automaticallyOpenTheDiagnosisViewWhen")}
                 </div>
               </div>
               <input
@@ -196,34 +202,12 @@ export function SettingsScreen({
                     ...preferences,
                     autoAdvance: e.target.checked,
                   });
-                  showSaved("Notification preference updated.");
+                  showSaved(t("notificationPreferenceUpdated"));
                 }}
                 className="h-4 w-4 accent-[var(--accent-lime)]"
               />
             </label>
 
-            <label className="flex cursor-pointer items-center justify-between rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] p-4">
-              <div>
-                <div className="font-semibold text-[var(--text-primary)]">
-                  Show status banners for fallback previews
-                </div>
-                <div className="mt-0.5 text-[var(--text-muted)]">
-                  Always display a clear notice whenever an unmerged route uses mockFixtures.js.
-                </div>
-              </div>
-              <input
-                type="checkbox"
-                checked={Boolean(preferences.toastAlerts)}
-                onChange={(e) => {
-                  onSavePreferences({
-                    ...preferences,
-                    toastAlerts: e.target.checked,
-                  });
-                  showSaved("Notification preference updated.");
-                }}
-                className="h-4 w-4 accent-[var(--accent-lime)]"
-              />
-            </label>
           </div>
         )}
 
@@ -232,21 +216,21 @@ export function SettingsScreen({
           <div className="mt-5 space-y-4 text-xs">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
-                <label className="mb-1.5 block font-medium text-[var(--text-secondary)]">
-                  Default Python Version
+                <label htmlFor="pref-3" className="mb-1.5 block font-medium text-[var(--text-secondary)]">
+                  {t("defaultPythonVersion")}
                 </label>
-                <select
+                <select id="pref-3"
                   value={preferences.defaultPythonVersion}
                   onChange={(e) => {
                     onSavePreferences({
                       ...preferences,
                       defaultPythonVersion: e.target.value,
                     });
-                    showSaved("Preferences saved.");
+                    showSaved(t("preferencesSaved"));
                   }}
                   className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] px-3 py-2 font-mono text-xs text-[var(--text-primary)]"
                 >
-                  <option value="">Auto-detect (3.11)</option>
+                  <option value="">{t("autoDetect311")}</option>
                   <option value="3.9">3.9</option>
                   <option value="3.10">3.10</option>
                   <option value="3.11">3.11</option>
@@ -256,21 +240,21 @@ export function SettingsScreen({
               </div>
 
               <div>
-                <label className="mb-1.5 block font-medium text-[var(--text-secondary)]">
-                  Default Node Version
+                <label htmlFor="pref-4" className="mb-1.5 block font-medium text-[var(--text-secondary)]">
+                  {t("defaultNodeVersion")}
                 </label>
-                <select
+                <select id="pref-4"
                   value={preferences.defaultNodeVersion}
                   onChange={(e) => {
                     onSavePreferences({
                       ...preferences,
                       defaultNodeVersion: e.target.value,
                     });
-                    showSaved("Preferences saved.");
+                    showSaved(t("preferencesSaved"));
                   }}
                   className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] px-3 py-2 font-mono text-xs text-[var(--text-primary)]"
                 >
-                  <option value="auto">Auto-detect</option>
+                  <option value="auto">{t("autoDetect")}</option>
                   <option value="18">18 LTS</option>
                   <option value="20">20 LTS</option>
                   <option value="22">22</option>
@@ -278,10 +262,10 @@ export function SettingsScreen({
               </div>
 
               <div>
-                <label className="mb-1.5 block font-medium text-[var(--text-secondary)]">
-                  Default Timeout (seconds)
+                <label htmlFor="pref-5" className="mb-1.5 block font-medium text-[var(--text-secondary)]">
+                  {t("defaultTimeoutSeconds")}
                 </label>
-                <input
+                <input id="pref-5"
                   type="number"
                   min={5}
                   max={120}
@@ -291,7 +275,7 @@ export function SettingsScreen({
                       ...preferences,
                       defaultTimeout: Number(e.target.value) || 30,
                     });
-                    showSaved("Preferences saved.");
+                    showSaved(t("preferencesSaved"));
                   }}
                   className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] px-3 py-2 font-mono text-xs text-[var(--text-primary)]"
                 />
@@ -300,7 +284,7 @@ export function SettingsScreen({
 
             <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] p-4">
               <div className="font-semibold text-[var(--text-primary)]">
-                Connected API Base URL
+                {t("connectedAPIBaseURL")}
               </div>
               <div className="mt-1 font-mono text-[11px] text-[var(--accent-lime)]">
                 {API_BASE_URL}
@@ -311,11 +295,11 @@ export function SettingsScreen({
               type="button"
               onClick={() => {
                 onClearHistory();
-                showSaved("Local run history cleared.");
+                showSaved(t("localRunHistoryCleared"));
               }}
               className="rounded-xl border border-[var(--accent-red-border)] bg-[var(--accent-red-soft)] px-4 py-2 font-semibold text-[var(--accent-red)] hover:opacity-90"
             >
-              Clear Local Run History
+              {t("clearLocalRunHistory")}
             </button>
           </div>
         )}

@@ -1,3 +1,5 @@
+import { t, LanguageSwitcher } from "../i18n";
+import { AlertMessage } from "./ReadAloud";
 import { useState } from "react";
 import {
   ArrowLeft,
@@ -54,11 +56,11 @@ export function AuthPages({
     if (isRegister) {
       const cleanUser = regUsername.trim().toLowerCase();
       if (!cleanUser || cleanUser.length < 2) {
-        setError("Username must be at least 2 characters (letters, numbers, '-' or '_').");
+        setError(t("usernameMustBeAtLeast2"));
         return;
       }
       if (!regPassword || regPassword.length < 6) {
-        setError("Password must be at least 6 characters.");
+        setError(t("passwordMustBeAtLeast6"));
         return;
       }
 
@@ -81,7 +83,7 @@ export function AuthPages({
           createdAt: new Date().toISOString(),
         });
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Registration failed");
+        setError(err instanceof Error ? err.message : t("registrationFailed"));
       } finally {
         setLoading(false);
       }
@@ -90,7 +92,7 @@ export function AuthPages({
 
     const cleanUser = loginUsername.trim().toLowerCase();
     if (!cleanUser || !loginPassword) {
-      setError("Enter both a username and password.");
+      setError(t("enterBothAUsernameAndPassword"));
       return;
     }
 
@@ -108,7 +110,7 @@ export function AuthPages({
         createdAt: new Date().toISOString(),
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Authentication failed");
+      setError(err instanceof Error ? err.message : t("authenticationFailed"));
     } finally {
       setLoading(false);
     }
@@ -117,20 +119,22 @@ export function AuthPages({
   return (
     <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       {/* Minimal Header */}
-      <header className="flex items-center justify-between border-b border-[var(--border-default)] bg-[var(--bg-sidebar)] px-4 py-3.5 sm:px-6">
+      <header className="flex flex-wrap gap-3 items-center justify-between border-b border-[var(--border-default)] bg-[var(--bg-sidebar)] px-4 py-3.5 sm:px-6">
         <button
           type="button"
           onClick={onBackHome}
           className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-muted)] transition hover:text-[var(--text-primary)]"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to Landing
+          {t("backToLanding")}
         </button>
 
         <EnvixLogo size="sm" />
+        <LanguageSwitcher />
 
         <button
           type="button"
+          aria-label={t("toggle")}
           onClick={onToggleTheme}
           className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
         >
@@ -143,17 +147,17 @@ export function AuthPages({
       </header>
 
       {/* Centered Auth Card */}
-      <main className="flex flex-1 items-center justify-center px-4 py-12">
+      <main className="flex min-w-0 flex-1 items-center justify-center px-4 py-12">
         <div className="w-full max-w-md rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-6 shadow-xl sm:p-8">
           <div className="mb-6">
             <EnvixLogo size="md" />
             <h1 className="mt-4 text-2xl font-bold tracking-tight text-[var(--text-primary)]">
-              {isRegister ? "Create an Envix Account" : "Sign in to Envix"}
+              {isRegister ? t("createAnEnvixAccount") : t("signInToEnvix")}
             </h1>
             <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-muted)]">
               {isRegister
-                ? "Register a Developer or Viewer account. Passwords are salted & hashed with scrypt on the backend."
-                : "Select a role from the dropdown (configured via backend/.env) or sign in with a registered username."}
+                ? t("registerADeveloperOrViewerAccount")
+                : t("selectARoleFromTheDropdown")}
             </p>
           </div>
 
@@ -165,7 +169,7 @@ export function AuthPages({
                     htmlFor="reg-name"
                     className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
                   >
-                    Display Name
+                    {t("displayName")}
                   </label>
                   <div className="relative">
                     <User className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[var(--text-muted)]" />
@@ -185,7 +189,7 @@ export function AuthPages({
                     htmlFor="reg-username"
                     className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
                   >
-                    Username
+                    {t("username")}
                   </label>
                   <div className="relative">
                     <User className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[var(--text-muted)]" />
@@ -205,7 +209,7 @@ export function AuthPages({
                     htmlFor="reg-role"
                     className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
                   >
-                    Role
+                    {t("role")}
                   </label>
                   <select
                     id="reg-role"
@@ -214,10 +218,10 @@ export function AuthPages({
                     className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] px-3 py-2.5 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-lime)] focus:outline-none"
                   >
                     <option value="developer">
-                      developer (Analyze, Docker, AI, Export)
+                      {t("developerAnalyzeDockerAIExport")}
                     </option>
                     <option value="viewer">
-                      viewer (Read-Only Reports &amp; History)
+                      {t("viewerReadOnlyReportsHistory")}
                     </option>
                   </select>
                 </div>
@@ -227,7 +231,7 @@ export function AuthPages({
                     htmlFor="reg-password"
                     className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
                   >
-                    Password (min 6 characters)
+                    {t("passwordMin6Characters")}
                   </label>
                   <div className="relative">
                     <Lock className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[var(--text-muted)]" />
@@ -249,7 +253,7 @@ export function AuthPages({
                     htmlFor="login-role-select"
                     className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
                   >
-                    Select Role / Account
+                    {t("selectRoleAccount")}
                   </label>
                   <select
                     id="login-role-select"
@@ -258,16 +262,16 @@ export function AuthPages({
                     className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] px-3 py-2.5 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-lime)] focus:outline-none"
                   >
                     <option value="developer">
-                      developer — Analyze, Docker, AI &amp; Export
+                      {t("developerAnalyzeDockerAIExport84")}
                     </option>
                     <option value="admin">
-                      admin — Full Access + Audit Log + Purge
+                      {t("adminFullAccessAuditLogPurge")}
                     </option>
                     <option value="viewer">
-                      viewer — Read-Only History &amp; Reports
+                      {t("viewerReadOnlyHistoryReports")}
                     </option>
                     <option value="custom">
-                      Registered Username (Custom Account)
+                      {t("registeredUsernameCustomAccount")}
                     </option>
                   </select>
                 </div>
@@ -278,7 +282,7 @@ export function AuthPages({
                       htmlFor="login-username"
                       className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
                     >
-                      Username
+                      {t("username")}
                     </label>
                     <div className="relative">
                       <User className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[var(--text-muted)]" />
@@ -287,7 +291,7 @@ export function AuthPages({
                         type="text"
                         value={loginUsername}
                         onChange={(e) => setLoginUsername(e.target.value)}
-                        placeholder="Enter registered username"
+                        placeholder={t("enterRegisteredUsername")}
                         className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] py-2 pl-9 pr-3 font-mono text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-lime)] focus:outline-none"
                       />
                     </div>
@@ -299,7 +303,7 @@ export function AuthPages({
                     htmlFor="login-password"
                     className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
                   >
-                    Password
+                    {t("password")}
                   </label>
                   <div className="relative">
                     <Lock className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[var(--text-muted)]" />
@@ -308,7 +312,7 @@ export function AuthPages({
                       type="password"
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
-                      placeholder="Enter configured password"
+                      placeholder={t("enterConfiguredPassword")}
                       className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] py-2 pl-9 pr-3 font-mono text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-lime)] focus:outline-none"
                     />
                   </div>
@@ -318,7 +322,7 @@ export function AuthPages({
 
             {error && (
               <div className="rounded-lg border border-[var(--accent-red-border)] bg-[var(--accent-red-soft)] px-3 py-2 text-xs text-[var(--accent-red)]">
-                {error}
+                <AlertMessage message={error} />
               </div>
             )}
 
@@ -332,21 +336,20 @@ export function AuthPages({
               ) : (
                 <ShieldCheck className="h-4 w-4" />
               )}
-              {isRegister ? "Create Account & Sign In" : "Sign In to Workspace"}
+              {isRegister ? t("createAccountSignIn") : t("signInToWorkspace")}
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>
 
           <div className="mt-5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-3 text-[11px] leading-relaxed text-[var(--text-muted)]">
-            <strong className="text-[var(--text-secondary)]">RBAC &amp; Token Security:</strong>{" "}
-            Built-in role passwords are read only from <code className="font-mono">backend/.env</code> (no
-            hardcoded fallback passwords). Tokens are kept in <code className="font-mono">sessionStorage</code>.
+            <strong className="text-[var(--text-secondary)]">{t("rbacTokenSecurity")}</strong>{" "}
+            {t("builtInRolePasswordsAreRead")} <code className="font-mono">backend/.env</code> {t("noHardcodedFallbackPasswordsTokensAre")} <code className="font-mono">sessionStorage</code>.
           </div>
 
           <div className="mt-5 text-center text-xs text-[var(--text-muted)]">
             {isRegister ? (
               <>
-                Already have an account?{" "}
+                {t("alreadyHaveAnAccount")}{" "}
                 <button
                   type="button"
                   onClick={() => {
@@ -355,12 +358,12 @@ export function AuthPages({
                   }}
                   className="font-semibold text-[var(--accent-lime)] hover:underline"
                 >
-                  Sign In
+                  {t("signIn")}
                 </button>
               </>
             ) : (
               <>
-                New to Envix?{" "}
+                {t("newToEnvix")}{" "}
                 <button
                   type="button"
                   onClick={() => {
@@ -369,7 +372,7 @@ export function AuthPages({
                   }}
                   className="font-semibold text-[var(--accent-lime)] hover:underline"
                 >
-                  Register
+                  {t("register")}
                 </button>
               </>
             )}

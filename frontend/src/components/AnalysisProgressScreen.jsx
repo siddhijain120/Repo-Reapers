@@ -1,12 +1,14 @@
+import { t } from "../i18n";
+import { AlertMessage, ReadAloud } from "./ReadAloud";
 import { useEffect, useState } from "react";
 import { ArrowRight, CheckCircle2, Circle, Loader2, XCircle } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
 
 const BASE_STEPS = [
-  { key: "clone", label: "Cloning repository" },
-  { key: "fingerprint", label: "Fingerprinting environment" },
-  { key: "deps", label: "Analyzing dependencies" },
-  { key: "issues", label: "Detecting issues" },
+  { key: "clone", label: "cloningRepository" },
+  { key: "fingerprint", label: "fingerprintingEnvironment" },
+  { key: "deps", label: "analyzingDependencies" },
+  { key: "issues", label: "detectingIssues" },
 ];
 
 export function AnalysisProgressScreen({
@@ -61,7 +63,7 @@ export function AnalysisProgressScreen({
 
   const steps = BASE_STEPS.map((s, idx) => {
     const label =
-      idx === 0 && sourceType === "zip" ? "Extracting project ZIP" : s.label;
+      idx === 0 && sourceType === "zip" ? t("extractingProjectZIP") : t(s.label);
 
     if (analysis) {
       return { ...s, label, status: "verified" };
@@ -85,21 +87,22 @@ export function AnalysisProgressScreen({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--accent-lime)]">
-              Analysis Progress
+              {t("analysisProgress")}
             </span>
             <h2 className="mt-1 text-lg font-bold text-[var(--text-primary)]">
               {isPreparing
-                ? `Testing packages for ${analysis?.repo_name || "project"}...`
+                ? t("testingPackagesFor", analysis?.repo_name || t("thisProject"))
                 : isExecuting
-                  ? `Running ${analysis?.repo_name || "project"} in sandbox...`
+                  ? t("runningInSandbox", analysis?.repo_name || t("thisProject"))
                   : isDiagnosing
-                    ? "Preparing plain-English AI fix & report..."
+                    ? t("preparingPlainEnglishAIFixReport")
                     : analysis
-                      ? `Completed inspection for ${analysis.repo_name}`
+                      ? t("completedInspectionFor", analysis.repo_name)
                       : analysisError
-                        ? "Repository inspection failed"
-                        : "Inspecting project in isolated workspace"}
+                        ? t("repositoryInspectionFailed")
+                        : t("inspectingProjectInIsolatedWorkspace")}
             </h2>
+            {analysis && !isPipelineBusy && <ReadAloud text={t("completedInspectionFor", analysis.repo_name)} />}
           </div>
           <StatusBadge status={overallStatus} />
         </div>
@@ -109,10 +112,10 @@ export function AnalysisProgressScreen({
           <div className="mb-1.5 flex items-center justify-between font-mono text-xs text-[var(--text-muted)]">
             <span>
               {analysis
-                ? "Static analysis complete"
+                ? t("staticAnalysisComplete")
                 : analysisError
-                  ? "Stopped on error"
-                  : "Running static safety checks..."}
+                  ? t("stoppedOnError")
+                  : t("runningStaticSafetyChecks")}
             </span>
             <span>{progressPercent}%</span>
           </div>
@@ -128,14 +131,14 @@ export function AnalysisProgressScreen({
 
         {analysisError && (
           <div className="mt-4 space-y-2.5 rounded-xl border border-[var(--accent-red-border)] bg-[var(--accent-red-soft)] p-4 text-xs text-[var(--accent-red)]">
-            <p className="font-semibold">What went wrong:</p>
-            <p className="font-mono break-words">{analysisError}</p>
+            <p className="font-semibold">{t("whatWentWrong")}</p>
+            <p className="font-mono break-words"><AlertMessage message={analysisError} /></p>
             <button
               type="button"
               onClick={onRetry}
               className="rounded-lg border border-[var(--accent-red-border)] bg-[var(--bg-card)] px-3 py-1.5 font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
             >
-              Try Another Link or ZIP
+              {t("tryAnotherLinkOrZIP")}
             </button>
           </div>
         )}
@@ -172,14 +175,14 @@ export function AnalysisProgressScreen({
         {analysis && (
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4">
             <span className="font-mono text-xs text-[var(--text-muted)]">
-              Run ID: {analysis.run_id}
+              {t("runID")} {analysis.run_id}
             </span>
             <button
               type="button"
               onClick={onContinueToDiagnosis}
               className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-lime)] px-4 py-2 text-xs font-semibold text-[var(--accent-lime-text)] hover:bg-[var(--accent-lime-hover)]"
             >
-              View Diagnosis &amp; Insights
+              {t("viewDiagnosisInsights")}
               <ArrowRight className="h-4 w-4" />
             </button>
           </div>

@@ -1,3 +1,5 @@
+import { t, useLanguage, readSetting, saveSetting } from "./i18n";
+import { OnboardingTour } from "./components/OnboardingTour";
 import { useCallback, useEffect, useState } from "react";
 import {
   analyzeRepository,
@@ -12,12 +14,6 @@ import {
   prepareEnvironment,
   recoverProject,
 } from "./api/client";
-import {
-  DEMO_ANALYSIS,
-  DEMO_DIAGNOSIS,
-  DEMO_EXECUTE_FAILED,
-  DEMO_PREPARE,
-} from "./api/mockFixtures";
 import { AuthPages } from "./components/AuthPages";
 import { HistoryScreen } from "./components/HistoryScreen";
 import { LandingPage } from "./components/LandingPage";
@@ -57,7 +53,12 @@ export default function App() {
   const [settingsSubTab, setSettingsSubTab] = useState("account");
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
-  const [demoMode, setDemoMode] = useState(false);
+  useLanguage();
+  const [showGuide, setShowGuide] = useState(() => !readSetting("guideDone"));
+  const closeGuide = () => {
+    saveSetting("guideDone", "yes");
+    setShowGuide(false);
+  };
 
   // Backend health & host system state
   const [healthState, setHealthState] = useState({
@@ -113,7 +114,7 @@ export default function App() {
 
     const [healthRes, sysRes] = await Promise.allSettled([
       fetchHealth(),
-      fetchSystemInfo(),
+      getStoredAuth().token ? fetchSystemInfo() : null,
     ]);
 
     if (healthRes.status === "fulfilled") {
@@ -125,7 +126,7 @@ export default function App() {
         error:
           healthRes.reason instanceof Error
             ? healthRes.reason.message
-            : "Backend offline",
+            : t("backendOffline"),
       });
     }
 
@@ -138,14 +139,14 @@ export default function App() {
         error:
           sysRes.reason instanceof Error
             ? sysRes.reason.message
-            : "System inspect failed",
+            : t("systemInspectFailed"),
       });
     }
   }, []);
 
   useEffect(() => {
     checkBackendHealth();
-  }, [checkBackendHealth]);
+  }, [checkBackendHealth, authSessionUser]);
 
   const resetRunState = useCallback(() => {
     setAnalysisError("");
@@ -228,7 +229,7 @@ export default function App() {
         setIsExecuting(false);
         setIsDiagnosing(false);
         setPrepareError(
-          err instanceof Error ? err.message : "Automated sandbox check failed"
+          err instanceof Error ? err.message : t("automatedSandboxCheckFailed")
         );
         setRunStage("diagnosis");
       }
@@ -238,7 +239,6 @@ export default function App() {
 
   const handleAnalyzeRepo = useCallback(
     async (repoUrl, options) => {
-      setDemoMode(false);
       setSourceType("github");
       setRunOptions(options || preferences);
       resetRunState();
@@ -259,13 +259,12 @@ export default function App() {
           attempts: "0/3",
           duration: `${durationSec}s`,
           runOn: new Date().toISOString(),
-          isDemo: false,
         });
         setIsAnalyzing(false);
         await runAutomatedPipeline(data, options);
       } catch (err) {
         setAnalysisError(
-          err instanceof Error ? err.message : "Repository analysis failed"
+          err instanceof Error ? err.message : t("repositoryAnalysisFailed")
         );
         setIsAnalyzing(false);
       }
@@ -275,7 +274,6 @@ export default function App() {
 
   const handleAnalyzeZip = useCallback(
     async (file, options) => {
-      setDemoMode(false);
       setSourceType("zip");
       setRunOptions(options || preferences);
       resetRunState();
@@ -291,18 +289,17 @@ export default function App() {
         recordRunInHistory({
           runId: data.run_id,
           repository: data.repo_name,
-          result: data.isFallback ? "Previewed (ZIP)" : "Analyzed",
-          resultStatus: data.isFallback ? "inferred" : "detected",
+          result: "Analyzed",
+          resultStatus: "detected",
           attempts: "0/3",
           duration: `${durationSec}s`,
           runOn: new Date().toISOString(),
-          isDemo: false,
         });
         setIsAnalyzing(false);
         await runAutomatedPipeline(data, options);
       } catch (err) {
         setAnalysisError(
-          err instanceof Error ? err.message : "ZIP analysis failed"
+          err instanceof Error ? err.message : t("zipAnalysisFailed")
         );
         setIsAnalyzing(false);
       }
@@ -324,7 +321,7 @@ export default function App() {
         setPrepareResult(data);
       } catch (err) {
         setPrepareError(
-          err instanceof Error ? err.message : "Environment prep failed"
+          err instanceof Error ? err.message : t("environmentPrepFailed")
         );
       } finally {
         setIsPreparing(false);
@@ -356,7 +353,7 @@ export default function App() {
         });
       } catch (err) {
         setExecuteError(
-          err instanceof Error ? err.message : "Execution failed"
+          err instanceof Error ? err.message : t("executionFailed")
         );
       } finally {
         setIsExecuting(false);
@@ -380,7 +377,7 @@ export default function App() {
         });
       } catch (err) {
         setDiagnosisError(
-          err instanceof Error ? err.message : "AI diagnosis failed"
+          err instanceof Error ? err.message : t("aiDiagnosisFailed")
         );
       } finally {
         setIsDiagnosing(false);
@@ -408,7 +405,6 @@ export default function App() {
             "python app.py",
           pythonVersion: runOptions?.pythonVersion || null,
           timeoutSeconds: runOptions?.timeoutSeconds || 30,
-          attemptNumber: nextAttemptNum,
         });
 
         setRecoveryResult(res);
@@ -422,8 +418,8 @@ export default function App() {
         ];
         setRecoveryAttempts(updatedAttempts);
 
-        if (!demoMode && !analysisResult.isDemo) {
-          fetchRecoveryAttempts(analysisResult.run_id, updatedAttempts).catch(
+        if (analysisResult.run_id) {
+          fetchRecoveryAttempts(analysisResult.run_id).catch(
             () => null
           );
         }
@@ -434,14 +430,13 @@ export default function App() {
           result: res.verified ? "Verified" : "Report Ready",
           resultStatus: res.verified ? "verified" : "inferred",
           attempts: `${updatedAttempts.length}/3`,
-          duration: `${res.duration_seconds ?? 2.3}s`,
+          duration: res.duration_seconds == null ? "—" : `${res.duration_seconds}s`,
           runOn: new Date().toISOString(),
-          isDemo: Boolean(demoMode),
         });
         setRunStage("reports");
       } catch (err) {
         setRecoveryError(
-          err instanceof Error ? err.message : "Recovery failed"
+          err instanceof Error ? err.message : t("recoveryFailed")
         );
       } finally {
         setIsRecovering(false);
@@ -449,32 +444,12 @@ export default function App() {
     },
     [
       analysisResult,
-      demoMode,
       executeResult,
       recordRunInHistory,
       recoveryAttempts,
       runOptions,
     ]
   );
-
-  const handleEnterDemo = useCallback(() => {
-    resetRunState();
-    setDemoMode(true);
-    setSourceType("github");
-    setAnalysisResult(DEMO_ANALYSIS);
-    setPrepareResult(DEMO_PREPARE);
-    setExecuteResult(DEMO_EXECUTE_FAILED);
-    setDiagnosisResult(DEMO_DIAGNOSIS);
-    setSurface("workspace");
-    setActiveNav("runs");
-    setRunStage("diagnosis");
-  }, [resetRunState]);
-
-  const handleExitDemo = useCallback(() => {
-    setDemoMode(false);
-    resetRunState();
-    setActiveNav("new-analysis");
-  }, [resetRunState]);
 
   const handleAuthenticate = useCallback(
     (newProfile) => {
@@ -483,9 +458,8 @@ export default function App() {
       setAuthSessionUser(getStoredAuth().user);
       setSurface("workspace");
       setActiveNav("new-analysis");
-      checkBackendHealth();
     },
-    [checkBackendHealth]
+    []
   );
 
   const handleLogout = useCallback(() => {
@@ -494,7 +468,6 @@ export default function App() {
     setSecurityModalOpen(false);
     saveProfile(null);
     setProfile(null);
-    setDemoMode(false);
     setSurface("landing");
   }, []);
 
@@ -504,10 +477,9 @@ export default function App() {
       <LandingPage
         theme={theme}
         onToggleTheme={toggleTheme}
-        profile={profile}
+        profile={authSessionUser}
         backendConnected={healthState.status === "connected"}
         onGetStarted={() => {
-          setDemoMode(false);
           if (!getStoredAuth().token) {
             setSurface("signin");
           } else {
@@ -515,7 +487,6 @@ export default function App() {
             setActiveNav("new-analysis");
           }
         }}
-        onViewDemo={handleEnterDemo}
         onGoSignIn={() => setSurface("signin")}
         onGoRegister={() => setSurface("register")}
       />
@@ -539,26 +510,26 @@ export default function App() {
   // Screen 3–11: Workspace Shell
   const pageHeaderMeta = {
     overview: {
-      title: "Overview",
-      subtitle: "System health, Docker status, and active recovery session",
+      title: t("overview"),
+      subtitle: t("systemHealthDockerStatusAndActive"),
     },
     "new-analysis": {
-      title: "New Analysis",
-      subtitle: "Inspect a GitHub repository or upload a project ZIP archive",
+      title: t("newAnalysis"),
+      subtitle: t("inspectAGitHubRepositoryOrUpload"),
     },
     runs: {
-      title: analysisResult ? analysisResult.repo_name : "Active Run",
+      title: analysisResult ? analysisResult.repo_name : t("activeRun"),
       subtitle: analysisResult
-        ? "Guided environment check, AI diagnosis, and verified recovery"
-        : "Start a new analysis to inspect, diagnose, and recover a project",
+        ? t("guidedEnvironmentCheckAIDiagnosisAnd")
+        : t("startANewAnalysisToInspect"),
     },
     history: {
-      title: "Run History",
-      subtitle: "Search completed runs stored locally in your browser",
+      title: t("runHistory"),
+      subtitle: t("searchCompletedRunsStoredLocallyIn"),
     },
     settings: {
-      title: "Settings",
-      subtitle: "Account profile, Sunlight/Sundown theme, and run defaults",
+      title: t("settings"),
+      subtitle: t("accountProfileSunlightSundownThemeAnd"),
     },
   };
 
@@ -566,6 +537,7 @@ export default function App() {
 
   return (
     <div className="flex min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      {showGuide && <OnboardingTour onClose={closeGuide} />}
       <WorkspaceSidebar
         activeNav={activeNav}
         onSelectNav={setActiveNav}
@@ -583,6 +555,7 @@ export default function App() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar
+          onReplay={() => setShowGuide(true)}
           title={currentMeta.title}
           subtitle={currentMeta.subtitle}
           theme={theme}
@@ -594,8 +567,8 @@ export default function App() {
             setRunStage("reports");
           }}
           onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
-          demoMode={demoMode}
-          onExitDemo={handleExitDemo}
+
+
           authUser={authSessionUser}
           onOpenSecurity={() => {
             if (!authSessionUser) {
@@ -622,7 +595,7 @@ export default function App() {
               systemInfoState={systemInfoState}
               analysis={analysisResult}
               recoveryResult={recoveryResult}
-              historyCount={history.length}
+              historyCount={history.filter(row => !row.isDemo).length}
               onStartNewAnalysis={() => setActiveNav("new-analysis")}
               onOpenCurrentRun={() => setActiveNav("runs")}
               onOpenHistory={() => setActiveNav("history")}
@@ -672,8 +645,7 @@ export default function App() {
 
           {activeNav === "history" && (
             <HistoryScreen
-              history={demoMode ? history : history.filter((h) => !h.isDemo)}
-              demoMode={demoMode}
+              history={history.filter((h) => !h.isDemo)}
               onClearHistory={() => setHistory(clearRunHistory())}
               onNewAnalysis={() => setActiveNav("new-analysis")}
             />

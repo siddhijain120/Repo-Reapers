@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+import { ReadAloud } from "./ReadAloud";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -33,7 +35,7 @@ export function RecoveryScreen({
 
   const steps = [
     {
-      label: "Applying code changes",
+      label: t("applyingCodeChanges"),
       status: isRecovering
         ? "running"
         : recoveryResult
@@ -43,7 +45,7 @@ export function RecoveryScreen({
             : "pending",
     },
     {
-      label: "Installing dependencies",
+      label: t("installingDependencies"),
       status: isRecovering
         ? "running"
         : recoveryResult
@@ -57,7 +59,7 @@ export function RecoveryScreen({
             : "pending",
     },
     {
-      label: "Running the project",
+      label: t("runningTheProject"),
       status: isRecovering
         ? "pending"
         : activeResult
@@ -67,7 +69,7 @@ export function RecoveryScreen({
           : "pending",
     },
     {
-      label: "Verifying the project",
+      label: t("verifyingTheProject"),
       status: isRecovering
         ? "pending"
         : isVerified
@@ -98,37 +100,33 @@ export function RecoveryScreen({
     }
   };
 
+  const outcome = isRecovering
+                ? t("testingYourApprovedFix")
+                : isVerified
+                  ? t("verifiedWorkingYourProjectRunsCleanly")
+                  : installSucceeded && activeResult
+                    ? t("packagesInstalledLocalConfigNeededTo")
+                    : activeResult
+                      ? t("needsAnotherLook")
+                      : t("awaitingApprovedFixOrExecution");
   return (
     <div className="space-y-5">
-      {recoveryResult?.isFallback && (
-        <div className="rounded-xl border border-[var(--accent-amber-border)] bg-[var(--accent-amber-soft)] p-3.5 text-xs text-[var(--accent-amber)]">
-          <strong>Preview Notice:</strong> {recoveryResult.fallbackReason}
-        </div>
-      )}
+
 
       <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
           <div>
             <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--accent-lime)]">
-              Recovery &amp; Verification
+              {t("recoveryVerification")}
             </span>
-            <h2 className="mt-1 text-lg font-bold text-[var(--text-primary)]">
-              {isRecovering
-                ? "Testing your approved fix..."
-                : isVerified
-                  ? "Verified Working! Your project runs cleanly"
-                  : installSucceeded && activeResult
-                    ? "Packages Installed — Local Config Needed to Start"
-                    : activeResult
-                      ? "Needs Another Look"
-                      : "Awaiting approved fix or execution"}
-            </h2>
+            <h2 className="mt-1 text-lg font-bold text-[var(--text-primary)]">{outcome}</h2>
+            <ReadAloud text={outcome} auto={!!activeResult && !isRecovering} />
           </div>
 
           <div className="flex items-center gap-2">
             {recoveryAttempts?.length > 0 && (
               <span className="rounded-full border border-[var(--border-default)] bg-[var(--bg-inset)] px-3 py-1 font-mono text-[11px] text-[var(--text-secondary)]">
-                Attempt {recoveryAttempts.length}/3
+                {t("attempt")} {recoveryAttempts.length}/3
               </span>
             )}
             <StatusBadge
@@ -178,39 +176,32 @@ export function RecoveryScreen({
             {installSucceeded ? (
               <>
                 <p className="font-bold">
-                  Good news: all required packages installed cleanly!
+                  {t("goodNewsAllRequiredPackagesInstalled")}
                 </p>
                 <p className="mt-1 text-[var(--text-secondary)]">
                   {missingEnvName ? (
                     <>
-                      The app only stopped when starting because it expects an
-                      environment variable (
+                      {t("theAppOnlyStoppedWhenStarting")}
                       <code className="font-mono font-semibold text-[var(--text-primary)]">
                         {missingEnvName}
                       </code>
-                      ) that isn&apos;t set inside the empty sandbox. You don&apos;t
-                      need to keep retrying — click{" "}
-                      <strong>View &amp; Download Report</strong> below for your
-                      complete setup guide.
+                      {t("thatIsnTSetInsideThe")}{" "}
+                      <strong>{t("viewDownloadReport")}</strong> {t("belowForYourCompleteSetupGuide")}
                     </>
                   ) : (
                     <>
-                      The app stopped during startup (usually because it needs
-                      local environment variables or an external service like a
-                      database). Click{" "}
-                      <strong>View &amp; Download Report</strong> below for the
-                      complete fix &amp; setup instructions.
+                      {t("theAppStoppedDuringStartupUsually")}{" "}
+                      <strong>{t("viewDownloadReport")}</strong> {t("belowForTheCompleteFixSetup")}
                     </>
                   )}
                 </p>
               </>
             ) : (
               <>
-                <p className="font-bold">Package installation hit an error</p>
+                <p className="font-bold">{t("packageInstallationHitAnError")}</p>
                 <p className="mt-1 text-[var(--text-secondary)]">
-                  Open the technical output below or use{" "}
-                  <strong>Ask Envix AI</strong> in the bottom-right corner to
-                  understand what happened, then download your report.
+                  {t("openTheTechnicalOutputBelowOr")}{" "}
+                  <strong>{t("askEnvixAI")}</strong> {t("inTheBottomRightCornerTo")}
                 </p>
               </>
             )}
@@ -225,11 +216,11 @@ export function RecoveryScreen({
           <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 bg-[var(--bg-sidebar)] px-4 py-2.5 text-xs select-none">
             <div className="flex items-center gap-2 font-mono text-[var(--text-primary)]">
               <Terminal className="h-4 w-4 text-[var(--accent-lime)]" />
-              <span>Technical Output • $ {activeResult?.command || "python app.py"}</span>
+              <span>{t("technicalOutput")} {activeResult?.command || "python app.py"}</span>
             </div>
             <div className="flex items-center gap-3 font-mono text-[11px]">
               <span className="text-[var(--text-muted)]">
-                Exit Code:{" "}
+                {t("exitCode")}{" "}
                 <strong
                   className={
                     activeResult?.exit_code === 0
@@ -238,14 +229,14 @@ export function RecoveryScreen({
                   }
                 >
                   {activeResult?.exit_code === 0
-                    ? "0 (Success)"
+                    ? t("0Success")
                     : activeResult?.exit_code !== undefined && activeResult?.exit_code !== null
-                      ? `${activeResult.exit_code} (Error)`
+                      ? t("error", activeResult.exit_code)
                       : "—"}
                 </strong>
               </span>
               <span className="text-[var(--text-muted)]">
-                Duration: {activeResult?.duration_seconds ?? "—"}s
+                {t("duration322")} {activeResult?.duration_seconds ?? "—"}{t("s")}
               </span>
               <button
                 type="button"
@@ -258,12 +249,12 @@ export function RecoveryScreen({
                 {copied ? (
                   <>
                     <Check className="h-3 w-3 text-[var(--accent-lime)]" />
-                    Copied
+                    {t("copied")}
                   </>
                 ) : (
                   <>
                     <Copy className="h-3 w-3" />
-                    Copy
+                    {t("copy")}
                   </>
                 )}
               </button>
@@ -299,11 +290,11 @@ export function RecoveryScreen({
                 onClick={onBackToDiagnosis}
                 className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
               >
-                Back to Diagnosis
+                {t("backToDiagnosis")}
               </button>
             )}
             <span className="font-mono text-xs text-[var(--text-muted)]">
-              {analysis?.repo_name ? `Repository: ${analysis.repo_name}` : ""}
+              {analysis?.repo_name ? t("repository329", analysis.repo_name) : ""}
             </span>
           </div>
           <button
@@ -311,7 +302,7 @@ export function RecoveryScreen({
             onClick={onViewReports}
             className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-lime)] px-5 py-2.5 text-xs font-semibold text-[var(--accent-lime-text)] hover:bg-[var(--accent-lime-hover)]"
           >
-            View &amp; Download Report
+            {t("viewDownloadReport")}
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>

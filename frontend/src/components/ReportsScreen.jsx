@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+import { AlertMessage, ReadAloud } from "./ReadAloud";
 import { useEffect, useState } from "react";
 import {
   Archive,
@@ -45,7 +47,7 @@ export function ReportsScreen({
   recoveryAttempts,
 }) {
   const [busyKey, setBusyKey] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(null);
   const [errorMsg, setErrorMsg] = useState("");
   const [exportResult, setExportResult] = useState(null);
   const [selectedExportFile, setSelectedExportFile] = useState("Dockerfile");
@@ -53,18 +55,17 @@ export function ReportsScreen({
 
   useEffect(() => {
     setExportResult(null);
-    if (analysis?.run_id && !analysis.isDemo && !analysis.isFallback) {
+    if (analysis?.run_id) {
       exportEnvironment(analysis.run_id)
         .then((data) => setExportResult(data))
         .catch(() => null);
     }
-  }, [analysis?.run_id, analysis?.isDemo, analysis?.isFallback, recoveryResult]);
+  }, [analysis?.run_id, recoveryResult]);
 
   if (!analysis) {
     return (
       <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-8 text-center text-xs text-[var(--text-muted)]">
-        Analyze a repository first to unlock Fix Report PDF, Setup &amp; Run
-        Commands PDF, Companion ZIP, and JSON exports.
+        {t("analyzeARepositoryFirstToUnlock")}
       </div>
     );
   }
@@ -81,16 +82,14 @@ export function ReportsScreen({
   const handleAction = async (key, fn) => {
     setBusyKey(key);
     setErrorMsg("");
-    setNotice("");
+    setNotice(null);
     try {
       const res = await fn();
-      if (res?.isFallback) {
-        setNotice(res.fallbackReason);
-      } else if (res?.filename) {
-        setNotice(`Downloaded ${res.filename} from backend.`);
+      if (res?.filename) {
+        setNotice({ key: "downloadedFromBackend", filename: res.filename });
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Download failed");
+      setErrorMsg(err instanceof Error ? err.message : t("downloadFailed"));
     } finally {
       setBusyKey("");
     }
@@ -99,12 +98,9 @@ export function ReportsScreen({
   const handleJsonDownload = async () => {
     setBusyKey("json");
     setErrorMsg("");
-    setNotice("");
+    setNotice(null);
     try {
-      let backendReport = null;
-      if (!analysis.isDemo && !analysis.isFallback) {
-        backendReport = await fetchReport(analysis.run_id).catch(() => null);
-      }
+      const backendReport = await fetchReport(analysis.run_id).catch(() => null);
       const payload = backendReport || {
         run_id: analysis.run_id,
         repo_name: analysis.repo_name,
@@ -116,9 +112,9 @@ export function ReportsScreen({
         attempts: recoveryAttempts || [],
       };
       downloadJsonBlob(payload, analysis.repo_name);
-      setNotice("Downloaded structured JSON recovery report.");
+      setNotice({ key: "downloadedStructuredJSONRecoveryReport" });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "JSON export failed");
+      setErrorMsg(err instanceof Error ? err.message : t("jsonExportFailed"));
     } finally {
       setBusyKey("");
     }
@@ -127,13 +123,16 @@ export function ReportsScreen({
   const verifiedCmd =
     recoveryResult?.command ||
     executeResult?.command ||
-    analysis.candidate_entry_points?.[0]?.command ||
-    "python app.py";
+    analysis.candidate_entry_points?.[0]?.command;
 
-  const pyVer =
-    analysis.python_version?.declared ||
-    analysis.python_version?.inferred ||
-    "3.11";
+  const setupCommands = [
+    analysis.repo_url && `git clone ${analysis.repo_url}`,
+    ...(analysis.languages?.includes("python") ? ["python -m venv .venv"] : []),
+    analysis.detected_config_files?.includes("requirements.txt") && "pip install -r requirements.txt",
+    analysis.detected_config_files?.includes("package.json") &&
+      (analysis.detected_config_files.includes("package-lock.json") ? "npm ci" : "npm install"),
+    verifiedCmd,
+  ].filter(Boolean);
 
   return (
     <div className="space-y-5">
@@ -142,13 +141,13 @@ export function ReportsScreen({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
           <div>
             <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--accent-lime)]">
-              Reports &amp; Exports
+              {t("reportsExports")}
             </span>
             <h2 className="mt-1 text-lg font-bold text-[var(--text-primary)]">
               {analysis.repo_name}
             </h2>
             <p className="font-mono text-xs text-[var(--text-muted)]">
-              Run ID: {analysis.run_id}
+              {t("runID")} {analysis.run_id}
             </p>
           </div>
           <StatusBadge
@@ -159,20 +158,24 @@ export function ReportsScreen({
             }
             label={
               recoveryResult?.verified
-                ? "verified & ready"
-                : "report ready"
+                ? t("verifiedReady")
+                : t("reportReady338")
             }
           />
         </div>
 
+        <ReadAloud auto text={t("reportSummary", analysis.repo_name,
+          recoveryResult?.verified || executeResult?.execution_status === "success" ? t("verifiedReady") : t("reportReady"),
+          t("completeRecoverySetupReport"))} />
         {notice && (
           <div className="mt-4 rounded-xl border border-[var(--accent-amber-border)] bg-[var(--accent-amber-soft)] p-3 text-xs text-[var(--accent-amber)]">
-            {notice}
+            <span role="status">{t(notice.key, notice.filename)}</span>
+            <ReadAloud auto text={t(notice.key, notice.filename)} />
           </div>
         )}
         {errorMsg && (
           <div className="mt-4 rounded-xl border border-[var(--accent-red-border)] bg-[var(--accent-red-soft)] p-3 text-xs text-[var(--accent-red)]">
-            {errorMsg}
+            <AlertMessage message={errorMsg} />
           </div>
         )}
 
@@ -186,16 +189,14 @@ export function ReportsScreen({
                   <FileText className="h-5 w-5" />
                 </div>
                 <span className="rounded-full border border-[var(--accent-lime-border)] bg-[var(--accent-lime-soft)] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--accent-lime)]">
-                  AI PDF
+                  {t("aiPDF")}
                 </span>
               </div>
               <h3 className="mt-4 text-sm font-bold text-[var(--text-primary)]">
-                Complete Recovery &amp; Setup Report
+                {t("completeRecoverySetupReport")}
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
-                One unified, AI-written report combining what this project does,
-                what broke, the exact fix &amp; verification, and step-by-step
-                Windows, Mac/Linux, and Docker setup commands.
+                {t("oneUnifiedAIWrittenReportCombining")}
               </p>
             </div>
             <button
@@ -213,7 +214,7 @@ export function ReportsScreen({
               ) : (
                 <Download className="h-4 w-4" />
               )}
-              Download Complete Report (PDF)
+              {t("downloadCompleteReportPDF")}
             </button>
           </div>
 
@@ -229,11 +230,10 @@ export function ReportsScreen({
                 </span>
               </div>
               <h3 className="mt-4 text-sm font-bold text-[var(--text-primary)]">
-                Companion ZIP
+                {t("companionZIP")}
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
-                Bundle containing patched configuration files, setup script
-                commands, and the complete recovery report JSON.
+                {t("bundleContainingPatchedConfigurationFilesSetup")}
               </p>
             </div>
             <button
@@ -251,7 +251,7 @@ export function ReportsScreen({
               ) : (
                 <Download className="h-4 w-4" />
               )}
-              Download Companion ZIP
+              {t("downloadCompanionZIP")}
             </button>
           </div>
 
@@ -267,12 +267,12 @@ export function ReportsScreen({
                 </span>
               </div>
               <h3 className="mt-4 text-sm font-bold text-[var(--text-primary)]">
-                JSON Report
+                {t("jsonReport")}
               </h3>
               <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
-                Machine-readable export assembled from{" "}
+                {t("machineReadableExportAssembledFrom")}{" "}
                 <code className="font-mono">/api/report/{analysis.run_id}</code>{" "}
-                for CI/CD or teammate handoff.
+                {t("forCICDOrTeammateHandoff")}
               </p>
             </div>
             <button
@@ -286,23 +286,20 @@ export function ReportsScreen({
               ) : (
                 <Download className="h-4 w-4" />
               )}
-              Download JSON Report
+              {t("downloadJSONReport")}
             </button>
           </div>
         </div>
 
         {/* Setup Commands Quick Preview */}
-        <div className="mt-5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] p-4">
+        {setupCommands.length > 0 && <div className="mt-5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] p-4">
           <div className="mb-2 font-mono text-[11px] font-semibold uppercase text-[var(--text-muted)]">
-            Setup &amp; Run Commands Preview (Python {pyVer})
+            {t("commands")}
           </div>
           <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-[var(--text-primary)]">
-{`git clone ${analysis.repo_url || "https://github.com/owner/repo"}
-python -m venv .venv
-pip install -r requirements.txt
-${verifiedCmd}`}
+{setupCommands.join("\n")}
           </pre>
-        </div>
+        </div>}
 
         {/* R3: Reproducible Environment Export (Dockerfile, lockfile, devcontainer.json, Codespaces, Badge) */}
         <div className="mt-5 space-y-3 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-inset)] p-4 sm:p-5 text-xs">
@@ -310,31 +307,30 @@ ${verifiedCmd}`}
             <div>
               <div className="flex items-center gap-2 font-bold text-[var(--text-primary)]">
                 <PackageCheck className="h-4 w-4 text-[var(--accent-lime)]" />
-                <span>Reproducible Environment Export (DevContainers Spec)</span>
+                <span>{t("reproducibleEnvironmentExportDevContainersSpec")}</span>
                 {(recoveryResult?.verified || executeResult?.execution_status === "success" || exportResult?.run_succeeded) && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-[var(--accent-lime-border)] bg-[var(--accent-lime-soft)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent-lime)]">
                     <CheckCircle2 className="h-3 w-3" />
-                    Runs Successfully
+                    {t("runsSuccessfully")}
                   </span>
                 )}
               </div>
               <p className="mt-1 text-[var(--text-muted)]">
-                Export <code className="font-mono">Dockerfile</code>,{" "}
-                <code className="font-mono">requirements.txt</code> / lock file,{" "}
-                <code className="font-mono">.devcontainer/devcontainer.json</code>, and
-                one-click Codespaces launch instructions to run on another laptop.
+                {t("export")} <code className="font-mono">Dockerfile</code>,{" "}
+                <code className="font-mono">requirements.txt</code> {t("lockFile")}{" "}
+                <code className="font-mono">.devcontainer/devcontainer.json</code>{t("andOneClickCodespacesLaunchInstructions")}
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                disabled={busyKey === "r3-export" || analysis.isDemo}
+                disabled={busyKey === "r3-export"}
                 onClick={() =>
                   handleAction("r3-export", async () => {
                     const data = await exportEnvironment(analysis.run_id);
                     setExportResult(data);
-                    return { filename: "reproducible export manifest" };
+                    setNotice({ key: "exportReady" });
                   })
                 }
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-lime)] px-3.5 py-2 font-semibold text-[var(--accent-lime-text)] hover:bg-[var(--accent-lime-hover)] disabled:opacity-50"
@@ -344,11 +340,11 @@ ${verifiedCmd}`}
                 ) : (
                   <PackageCheck className="h-3.5 w-3.5" />
                 )}
-                Generate Export Files
+                {t("generateExportFiles")}
               </button>
               <button
                 type="button"
-                disabled={busyKey === "r3-zip" || analysis.isDemo}
+                disabled={busyKey === "r3-zip"}
                 onClick={() =>
                   handleAction("r3-zip", () => downloadReproducibleZip(analysis.run_id))
                 }
@@ -359,7 +355,7 @@ ${verifiedCmd}`}
                 ) : (
                   <Download className="h-3.5 w-3.5" />
                 )}
-                Download Laptop Bundle (.zip)
+                {t("downloadLaptopBundleZip")}
               </button>
             </div>
           </div>
@@ -373,24 +369,24 @@ ${verifiedCmd}`}
                   rel="noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--accent-info-border)] bg-[var(--accent-info-soft)] px-3 py-1.5 font-semibold text-[var(--accent-info)] hover:opacity-90"
                 >
-                  Open in GitHub Codespaces
+                  {t("openInGitHubCodespaces")}
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
                 <a
                   href={exportResult.links?.vscode_devcontainer_url}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-1.5 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
                 >
-                  Open in VS Code Dev Container
+                  {t("openInVSCodeDevContainer")}
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3.5 py-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-[var(--text-muted)]">Verified Status Badge:</span>
+                  <span className="text-[var(--text-muted)]">{t("verifiedStatusBadge")}</span>
                   <img
                     src={getBadgeSvgUrl(analysis.run_id)}
-                    alt={`Envix badge for ${analysis.repo_name}`}
+                    alt={t("envixBadgeFor", analysis.repo_name)}
                     className="h-5"
                   />
                 </div>
@@ -408,7 +404,7 @@ ${verifiedCmd}`}
                   ) : (
                     <Copy className="h-3 w-3" />
                   )}
-                  {copiedBadge ? "Copied Markdown" : "Copy Badge Markdown"}
+                  {copiedBadge ? t("copiedMarkdown") : t("copyBadgeMarkdown")}
                 </button>
               </div>
 

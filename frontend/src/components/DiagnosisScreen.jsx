@@ -1,3 +1,5 @@
+import { t } from "../i18n";
+import { AlertMessage, ReadAloud } from "./ReadAloud";
 import { useEffect, useState } from "react";
 import {
   AlertTriangle,
@@ -11,9 +13,9 @@ import { StatusBadge } from "./StatusBadge";
 
 function formatExitLabel(exitCode, timedOut = false) {
   if (timedOut || exitCode === null || exitCode === undefined) {
-    return "Timed Out";
+    return t("timedOut");
   }
-  return exitCode === 0 ? "Passed" : "Error Found";
+  return exitCode === 0 ? t("passed") : t("errorFound");
 }
 
 function inferFramework(analysis) {
@@ -23,6 +25,7 @@ function inferFramework(analysis) {
       status: analysis.framework.status || "inferred",
     };
   }
+  if (analysis.frameworks?.length) return { name: analysis.frameworks.join(", "), status: "detected" };
   const deps = (analysis?.dependencies || []).map((d) =>
     String(d.name || "").toLowerCase()
   );
@@ -32,7 +35,7 @@ function inferFramework(analysis) {
   if (deps.includes("streamlit")) return { name: "Streamlit", status: "inferred" };
   if (deps.includes("pytest")) return { name: "Pytest / CLI", status: "inferred" };
   if (deps.includes("react")) return { name: "React", status: "inferred" };
-  return { name: "Standard Project", status: "unknown" };
+  return { name: t("standardProject"), status: "unknown" };
 }
 
 export function DiagnosisScreen({
@@ -71,7 +74,7 @@ export function DiagnosisScreen({
   if (!analysis) {
     return (
       <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-8 text-center text-xs text-[var(--text-muted)]">
-        Submit a GitHub link or ZIP file first to test and diagnose your project.
+        {t("submitAGitHubLinkOrZIP")}
       </div>
     );
   }
@@ -79,13 +82,22 @@ export function DiagnosisScreen({
   const pyValue =
     analysis.python_version?.declared ||
     analysis.python_version?.inferred ||
-    "3.11 (default)";
+    t("311Default");
   const framework = inferFramework(analysis);
 
   const installFailed = prepareResult?.dependency_installation_status === "failed";
   const execFailed = Boolean(executeResult && executeResult.execution_status !== "success");
   const execPassed = Boolean(executeResult && executeResult.execution_status === "success");
   const hasAnyError = installFailed || execFailed;
+
+  const description = t("projectSummary", analysis.repo_name,
+    analysis.languages?.join(", ") || framework.name, analysis.dependencies?.length || 0);
+  const summary = [
+    description,
+    installFailed ? t("packageInstallationFailedReviewTheAI") :
+      execFailed ? t("theProjectHitARuntimeError") : execPassed ? t("everythingInstalledAndRanCleanly") :
+      t("approveStep1BelowToTest")
+  ].filter(Boolean).join(". ");
 
   const sysDeps = (analysis.system_dependencies || []).filter(
     (d) => (typeof d === "string" ? d : d.name) !== "Not statically declared"
@@ -97,7 +109,7 @@ export function DiagnosisScreen({
     (s) => (typeof s === "string" ? s : s.name) !== "None detected"
   );
   const ports = (analysis.ports || []).filter(
-    (p) => (typeof p === "string" ? p : String(p.port || p.name || "")) !== "Not detected"
+    (p) => (typeof p !== "object" ? p : String(p.port || p.name || "")) !== "Not detected"
   );
 
   return (
@@ -108,29 +120,25 @@ export function DiagnosisScreen({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-4">
             <div>
               <h2 className="text-base font-bold text-[var(--text-primary)]">
-                Test &amp; Diagnose: {analysis.repo_name}
+                {t("testDiagnose")} {analysis.repo_name}
               </h2>
               <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                This is a <strong className="text-[var(--text-primary)]">{framework.name}</strong> ({pyValue}) project
-                {(analysis.dependencies || []).length > 0
-                  ? ` with ${analysis.dependencies.length} package(s)`
-                  : ""}
-                .{" "}
+                {description}{" "}
                 {installFailed
-                  ? "Package installation failed — review the AI explanation below to fix it."
+                  ? t("packageInstallationFailedReviewTheAI")
                   : execFailed
-                    ? "The project hit a runtime error — use Explain Error & Suggest Fix below."
+                    ? t("theProjectHitARuntimeError")
                     : execPassed
-                      ? "Everything installed and ran cleanly!"
-                      : "Approve Step 1 below to test installing its packages safely."}
+                      ? t("everythingInstalledAndRanCleanly")
+                      : t("approveStep1BelowToTest")}
               </p>
             </div>
             {execPassed ? (
-              <StatusBadge status="verified" label="Working" />
+              <StatusBadge status="verified" label={t("working")} />
             ) : hasAnyError ? (
-              <StatusBadge status="failed" label="Needs Fix" />
+              <StatusBadge status="failed" label={t("needsFix")} />
             ) : (
-              <StatusBadge status="detected" label="Ready to Test" />
+              <StatusBadge status="detected" label={t("readyToTest")} />
             )}
           </div>
 
@@ -139,16 +147,16 @@ export function DiagnosisScreen({
             <div className="flex items-center justify-between gap-2">
               <div>
                 <span className="font-semibold text-[var(--text-primary)]">
-                  Step 1 — Install Required Packages
+                  {t("step1InstallRequiredPackages")}
                 </span>
                 <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                  Creates an isolated test environment and installs the project's dependencies.
+                  {t("createsAnIsolatedTestEnvironmentAnd")}
                 </p>
               </div>
               {prepareResult && (
                 <StatusBadge
                   status={installFailed ? "failed" : "verified"}
-                  label={installFailed ? "Install Failed" : "Installed"}
+                  label={installFailed ? t("installFailed") : t("installed")}
                 />
               )}
             </div>
@@ -161,7 +169,7 @@ export function DiagnosisScreen({
                 disabled={isPreparing}
                 className="h-4 w-4 rounded accent-[var(--accent-lime)]"
               />
-              <span>I approve installing these packages inside the safe sandbox.</span>
+              <span>{t("iApproveInstallingThesePackagesInside")}</span>
             </label>
 
             <div className="flex flex-wrap items-center gap-2.5">
@@ -180,10 +188,10 @@ export function DiagnosisScreen({
                 {isPreparing ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    Installing Packages...
+                    {t("installingPackages")}
                   </>
                 ) : (
-                  "Install Packages"
+                  t("installPackages")
                 )}
               </button>
 
@@ -197,19 +205,19 @@ export function DiagnosisScreen({
                   {isDiagnosing ? (
                     <>
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      Analyzing Error...
+                      {t("analyzingError")}
                     </>
                   ) : (
                     <>
                       <Sparkles className="h-3.5 w-3.5" />
-                      Explain Error &amp; Suggest Fix
+                      {t("explainErrorSuggestFix")}
                     </>
                   )}
                 </button>
               )}
             </div>
             {prepareError && (
-              <p className="text-[var(--accent-red)]">{prepareError}</p>
+              <p className="text-[var(--accent-red)]"><AlertMessage message={prepareError} /></p>
             )}
           </div>
 
@@ -217,22 +225,22 @@ export function DiagnosisScreen({
           {installFailed ? (
             <div className="rounded-xl border border-[var(--accent-amber-border)] bg-[var(--accent-amber-soft)] p-4 text-xs text-[var(--text-secondary)]">
               <span className="font-semibold text-[var(--text-primary)]">
-                Step 2 — Run the Project (Waiting on Step 1 Fix)
+                {t("step2RunTheProjectWaiting")}
               </span>
               <p className="mt-1 text-[11px] text-[var(--text-muted)]">
-                Because package installation failed in Step 1, Envix cannot run{" "}
+                {t("becausePackageInstallationFailedInStep")}{" "}
                 <code className="font-mono text-[var(--text-primary)]">{execCommand}</code>{" "}
-                yet. Click <strong className="text-[var(--text-primary)]">Explain Error &amp; Suggest Fix</strong> above (or{" "}
-                <strong className="text-[var(--text-primary)]">Step 3: Review Suggested Fix</strong> below) to fix it first.
+                {t("yetClick")} <strong className="text-[var(--text-primary)]">{t("explainErrorSuggestFix")}</strong> {t("aboveOr")}{" "}
+                <strong className="text-[var(--text-primary)]">{t("step3ReviewSuggestedFix")}</strong> {t("belowToFixItFirst")}
               </p>
             </div>
           ) : !prepareResult ? (
             <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] p-4 text-xs text-[var(--text-muted)]">
               <span className="font-semibold text-[var(--text-primary)]">
-                Step 2 — Run the Project
+                {t("step2RunTheProject")}
               </span>
               <p className="mt-1 text-[11px]">
-                Complete Step 1 (Install Required Packages) above to unlock running{" "}
+                {t("completeStep1InstallRequiredPackages")}{" "}
                 <code className="font-mono text-[var(--text-secondary)]">{execCommand}</code>.
               </p>
             </div>
@@ -241,10 +249,10 @@ export function DiagnosisScreen({
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <span className="font-semibold text-[var(--text-primary)]">
-                    Step 2 — Run the Project
+                    {t("step2RunTheProject")}
                   </span>
                   <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
-                    Confirm or edit the startup command below and run it safely with internet disabled.
+                    {t("confirmOrEditTheStartupCommand")}
                   </p>
                 </div>
                 {executeResult && (
@@ -260,6 +268,7 @@ export function DiagnosisScreen({
 
               <input
                 type="text"
+                aria-label={t("startupCommand")}
                 value={execCommand}
                 onChange={(e) => setExecCommand(e.target.value)}
                 disabled={isExecuting}
@@ -275,7 +284,7 @@ export function DiagnosisScreen({
                   disabled={isExecuting}
                   className="h-4 w-4 rounded accent-[var(--accent-lime)]"
                 />
-                <span>I approve running this command in the sandbox.</span>
+                <span>{t("iApproveRunningThisCommandIn")}</span>
               </label>
 
               <div className="flex flex-wrap items-center gap-2.5">
@@ -295,12 +304,12 @@ export function DiagnosisScreen({
                   {isExecuting ? (
                     <>
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      Running...
+                      {t("running")}
                     </>
                   ) : (
                     <>
                       <Play className="h-3.5 w-3.5 text-[var(--accent-lime)]" />
-                      Run Project
+                      {t("runProject")}
                     </>
                   )}
                 </button>
@@ -315,22 +324,22 @@ export function DiagnosisScreen({
                     {isDiagnosing ? (
                       <>
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        Analyzing Error...
+                        {t("analyzingError")}
                       </>
                     ) : (
                       <>
                         <Sparkles className="h-3.5 w-3.5" />
-                        {hasAnyError ? "Explain Error & Suggest Fix" : "Check with AI"}
+                        {hasAnyError ? t("explainErrorSuggestFix") : t("checkWithAI")}
                       </>
                     )}
                   </button>
                 )}
               </div>
               {executeError && (
-                <p className="text-[var(--accent-red)]">{executeError}</p>
+                <p className="text-[var(--accent-red)]"><AlertMessage message={executeError} /></p>
               )}
               {diagnosisError && (
-                <p className="text-[var(--accent-red)]">{diagnosisError}</p>
+                <p className="text-[var(--accent-red)]"><AlertMessage message={diagnosisError} /></p>
               )}
             </div>
           )}
@@ -341,9 +350,9 @@ export function DiagnosisScreen({
               <div className="flex items-center gap-2.5 text-[var(--text-primary)]">
                 <CheckCircle2 className="h-5 w-5 shrink-0 text-[var(--accent-lime)]" />
                 <div>
-                  <p className="font-bold">Everything passed!</p>
+                  <p className="font-bold">{t("everythingPassed")}</p>
                   <p className="text-[var(--text-secondary)]">
-                    No fixes are needed. View the verified output or download your setup PDFs.
+                    {t("noFixesAreNeededViewThe")}
                   </p>
                 </div>
               </div>
@@ -353,14 +362,14 @@ export function DiagnosisScreen({
                   onClick={onGoToVerify}
                   className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-card)] px-3 py-1.5 font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
                 >
-                  View Output
+                  {t("viewOutput")}
                 </button>
                 <button
                   type="button"
                   onClick={onGoToReports}
                   className="rounded-lg bg-[var(--accent-lime)] px-3 py-1.5 font-semibold text-[var(--accent-lime-text)] hover:bg-[var(--accent-lime-hover)]"
                 >
-                  Download Reports
+                  {t("downloadReports")}
                 </button>
               </div>
             </div>
@@ -370,9 +379,9 @@ export function DiagnosisScreen({
             <div className="flex items-start gap-2.5 rounded-xl border border-[var(--accent-amber-border)] bg-[var(--accent-amber-soft)] p-4 text-xs text-[var(--accent-amber)]">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <div>
-                <p className="font-bold">We caught a real error in this project.</p>
+                <p className="font-bold">{t("weCaughtARealErrorIn")}</p>
                 <p className="mt-0.5">
-                  Click <strong>Explain Error &amp; Suggest Fix</strong> above to see what went wrong in plain English and generate a fix.
+                  {t("click")} <strong>{t("explainErrorSuggestFix")}</strong> {t("aboveToSeeWhatWentWrong")}
                 </p>
               </div>
             </div>
@@ -381,7 +390,7 @@ export function DiagnosisScreen({
           {diagnosisResult && (
             <div className="space-y-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] p-4 text-xs">
               <div className="font-semibold text-[var(--accent-lime)]">
-                AI Explanation ({diagnosisResult.affected_component || "Environment"})
+                {t("aiExplanation")}{diagnosisResult.affected_component || t("environment")})
               </div>
               <p className="text-sm font-semibold text-[var(--text-primary)]">
                 {diagnosisResult.root_cause}
@@ -391,6 +400,7 @@ export function DiagnosisScreen({
                   {diagnosisResult.explanation}
                 </p>
               )}
+              <ReadAloud auto text={[t("aiDiagnosis"), diagnosisResult.root_cause, diagnosisResult.explanation].filter(Boolean).join(". ")} />
               <div className="pt-1">
                 {diagnosisResult.proposed_files?.length > 0 ? (
                   <button
@@ -398,7 +408,7 @@ export function DiagnosisScreen({
                     onClick={onGoToSuggestedFix}
                     className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-lime)] px-4 py-2 font-semibold text-[var(--accent-lime-text)] hover:bg-[var(--accent-lime-hover)]"
                   >
-                    Step 3: Review Suggested Fix
+                    {t("step3ReviewSuggestedFix")}
                     <ArrowRight className="h-4 w-4" />
                   </button>
                 ) : (
@@ -407,7 +417,7 @@ export function DiagnosisScreen({
                     onClick={onGoToReports}
                     className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-card)] px-4 py-2 font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
                   >
-                    Go to Reports
+                    {t("goToReports")}
                     <ArrowRight className="h-4 w-4" />
                   </button>
                 )}
@@ -418,7 +428,7 @@ export function DiagnosisScreen({
           {(prepareResult?.logs || executeResult) && (
             <details className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] p-3.5 text-xs">
               <summary className="cursor-pointer font-semibold text-[var(--text-primary)]">
-                Show Full Technical Logs
+                {t("showFullTechnicalLogs")}
               </summary>
               {prepareResult?.logs && (
                 <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-[var(--text-secondary)]">
@@ -440,13 +450,14 @@ export function DiagnosisScreen({
         <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
             <h3 className="text-sm font-bold text-[var(--text-primary)]">
-              What We Found in This Project
+              {t("whatWeFoundInThisProject")}
             </h3>
+            <ReadAloud text={summary} auto={!diagnosisResult && !prepareError} />
           </div>
 
           <div className="grid grid-cols-2 gap-3 text-xs">
             <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] p-3">
-              <span className="text-[var(--text-muted)]">Language</span>
+              <span className="text-[var(--text-muted)]">{t("language")}</span>
               <div className="mt-1 font-mono font-semibold text-[var(--text-primary)]">
                 {analysis.languages?.length
                   ? analysis.languages.join(", ")
@@ -454,21 +465,21 @@ export function DiagnosisScreen({
               </div>
             </div>
             <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] p-3">
-              <span className="text-[var(--text-muted)]">Framework</span>
+              <span className="text-[var(--text-muted)]">{t("framework")}</span>
               <div className="mt-1 font-mono font-semibold text-[var(--text-primary)]">
                 {framework.name}
               </div>
             </div>
             <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] p-3">
-              <span className="text-[var(--text-muted)]">Packages</span>
+              <span className="text-[var(--text-muted)]">{t("packages")}</span>
               <div className="mt-1 font-mono font-semibold text-[var(--text-primary)]">
-                {analysis.dependencies?.length || 0} found
+                {analysis.dependencies?.length || 0} {t("found")}
               </div>
             </div>
             <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] p-3">
-              <span className="text-[var(--text-muted)]">Startup Command</span>
+              <span className="text-[var(--text-muted)]">{t("startupCommand")}</span>
               <div className="mt-1 truncate font-mono font-semibold text-[var(--text-primary)]">
-                {execCommand || "Manual"}
+                {execCommand || t("manual")}
               </div>
             </div>
           </div>
@@ -476,16 +487,16 @@ export function DiagnosisScreen({
           {(sysDeps.length > 0 || envVars.length > 0 || extServices.length > 0 || ports.length > 0) && (
             <div className="space-y-2.5 text-xs">
               {sysDeps.length > 0 && (
-                <InsightGroup title="OS System Packages" items={sysDeps.map((d) => (typeof d === "string" ? d : d.name))} />
+                <InsightGroup title={t("osSystemPackages")} items={sysDeps.map((d) => (typeof d === "string" ? d : d.name))} />
               )}
               {envVars.length > 0 && (
-                <InsightGroup title="Environment Variables Needed" items={envVars.map((v) => (typeof v === "string" ? v : v.name))} />
+                <InsightGroup title={t("environmentVariablesNeeded")} items={envVars.map((v) => (typeof v === "string" ? v : v.name))} />
               )}
               {extServices.length > 0 && (
-                <InsightGroup title="External Services" items={extServices.map((s) => (typeof s === "string" ? s : s.name))} />
+                <InsightGroup title={t("externalServices")} items={extServices.map((s) => (typeof s === "string" ? s : s.name))} />
               )}
               {ports.length > 0 && (
-                <InsightGroup title="Network Ports" items={ports.map((p) => (typeof p === "string" ? p : String(p.port || p.name)))} />
+                <InsightGroup title={t("networkPorts")} items={ports.map((p) => (typeof p !== "object" ? p : String(p.port || p.name)))} />
               )}
             </div>
           )}
@@ -493,7 +504,7 @@ export function DiagnosisScreen({
           {analysis.dependencies?.length > 0 && (
             <div>
               <div className="mb-1.5 text-xs font-semibold text-[var(--text-secondary)]">
-                Packages List
+                {t("packagesList")}
               </div>
               <div className="max-h-44 overflow-auto rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)]">
                 <ul className="divide-y divide-[var(--border-subtle)] font-mono text-[11px]">

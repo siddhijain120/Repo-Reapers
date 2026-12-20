@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { t, localLabel } from "../i18n";
+import { AlertMessage } from "./ReadAloud";
+import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Lock, ShieldCheck, Trash2, X } from "lucide-react";
 import {
   fetchAuditLog,
@@ -33,10 +35,18 @@ export function SecurityModal({
       .catch((err) => {
         setAuditEvents([]);
         setAuditError(
-          err instanceof Error ? err.message : "Could not load audit trail"
+          err instanceof Error ? err.message : t("couldNotLoadAuditTrail")
         );
       });
   }, [open, currentUser]);
+
+  const modal = useRef(null);
+  useEffect(() => {
+    const node = modal.current;
+    if (!open) return;
+    node.showModal();
+    return () => node.close();
+  }, [open]);
 
   if (!open) return null;
 
@@ -45,38 +55,39 @@ export function SecurityModal({
     setActionMessage("");
     try {
       const res = await purgeWorkspaceRun(activeRunId);
-      setActionMessage(`Purged run ${res.run_id} (logged to audit trail).`);
+      setActionMessage(t("purgedRunLoggedToAuditTrail", res.run_id));
       if (onRunPurged) onRunPurged();
       const updated = await fetchAuditLog(40).catch(() => null);
       if (updated?.events) setAuditEvents(updated.events);
     } catch (err) {
       setActionMessage(
-        err instanceof Error ? err.message : "Action blocked by RBAC"
+        err instanceof Error ? err.message : t("actionBlockedByRBAC")
       );
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+    <dialog ref={modal} onCancel={onClose} aria-label={t("securityRBACAuditTrail")}
+      className="m-auto w-[calc(100%-2rem)] max-w-3xl rounded-2xl bg-transparent text-[var(--text-primary)] backdrop:bg-black/60">
       <div className="max-h-[88vh] w-full max-w-3xl overflow-auto rounded-2xl border border-[var(--border-default)] bg-[var(--bg-card)] p-5 shadow-xl sm:p-6">
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
+        <div className="flex flex-wrap gap-3 items-center justify-between border-b border-[var(--border-subtle)] pb-3">
           <div className="flex items-center gap-2.5">
             <ShieldCheck className="h-5 w-5 text-[var(--accent-lime)]" />
             <div>
               <h2 className="text-sm font-bold text-[var(--text-primary)]">
-                Security, RBAC &amp; Audit Trail
+                {t("securityRBACAuditTrail")}
               </h2>
               <p className="text-xs text-[var(--text-muted)]">
                 {currentUser ? (
                   <>
-                    Signed in as <strong>{currentUser.username}</strong> (role:{" "}
+                    {t("signedInAs")} <strong>{currentUser.username}</strong> {t("role384")}{" "}
                     <code className="font-mono text-[var(--accent-lime)]">
-                      {currentUser.role}
+                      {localLabel(currentUser.role)}
                     </code>
                     )
                   </>
                 ) : (
-                  "Not signed in to a backend JWT session yet."
+                  t("notSignedInToABackend")
                 )}
               </p>
             </div>
@@ -91,11 +102,12 @@ export function SecurityModal({
                 }}
                 className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-inset)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
               >
-                {currentUser ? "Switch Role" : "Sign In"}
+                {currentUser ? t("switchRole") : t("signIn")}
               </button>
             )}
             <button
               type="button"
+              aria-label={t("close")}
               onClick={onClose}
               className="rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             >
@@ -106,9 +118,8 @@ export function SecurityModal({
 
         {!currentUser ? (
           <div className="mt-4 rounded-xl border border-[var(--accent-amber-border)] bg-[var(--accent-amber-soft)] p-4 text-xs text-[var(--accent-amber)]">
-            Sign in with <strong>developer</strong>, <strong>admin</strong>, or{" "}
-            <strong>viewer</strong> to inspect sandbox policy, test RBAC permissions,
-            and view the audit log.
+            {t("signInWith")} <strong>{t("developer")}</strong>, <strong>{t("admin")}</strong>{t("or")}{" "}
+            <strong>{t("viewer")}</strong> {t("toInspectSandboxPolicyTestRBAC")}
           </div>
         ) : (
           <div className="mt-4 space-y-4 text-xs">
@@ -116,16 +127,16 @@ export function SecurityModal({
               <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] p-4">
                 <div className="mb-2 flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
                   <Lock className="h-3.5 w-3.5 text-[var(--accent-lime)]" />
-                  Sandbox Container Isolation &amp; Rate Limits
+                  {t("sandboxContainerIsolationRateLimits")}
                 </div>
                 <div className="grid grid-cols-2 gap-2 font-mono text-[11px] text-[var(--text-secondary)] sm:grid-cols-3">
-                  <div>Host Mounts: {String(policy.sandbox_isolation.host_mounts)}</div>
-                  <div>Dotenv Isolated: {String(policy.sandbox_isolation.dotenv_isolated)}</div>
-                  <div>Network Disabled: {String(policy.sandbox_isolation.runtime_network_disabled)}</div>
-                  <div>Mem Cap: {policy.sandbox_isolation.runtime_limits.mem_limit}</div>
-                  <div>PIDs Cap: {policy.sandbox_isolation.runtime_limits.pids_limit}</div>
+                  <div>{t("hostMounts")} {localLabel(String(policy.sandbox_isolation.host_mounts))}</div>
+                  <div>{t("dotenvIsolated")} {localLabel(String(policy.sandbox_isolation.dotenv_isolated))}</div>
+                  <div>{t("networkDisabled")} {localLabel(String(policy.sandbox_isolation.runtime_network_disabled))}</div>
+                  <div>{t("memCap")} {policy.sandbox_isolation.runtime_limits.mem_limit}</div>
+                  <div>{t("pidsCap")} {policy.sandbox_isolation.runtime_limits.pids_limit}</div>
                   <div>
-                    Rate Limit: {policy.rate_limits_per_minute.heavy}/min heavy
+                    {t("rateLimit")} {policy.rate_limits_per_minute.heavy}{t("minHeavy")}
                   </div>
                 </div>
               </div>
@@ -134,7 +145,7 @@ export function SecurityModal({
             {activeRunId && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] p-3.5">
                 <span className="text-[var(--text-secondary)]">
-                  Critical Admin Action Test on run{" "}
+                  {t("criticalAdminActionTestOnRun")}{" "}
                   <code className="font-mono text-[var(--text-primary)]">
                     {activeRunId}
                   </code>
@@ -146,7 +157,7 @@ export function SecurityModal({
                   className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent-red-border)] bg-[var(--accent-red-soft)] px-3 py-1.5 font-semibold text-[var(--accent-red)] hover:opacity-90"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  Purge Run (Admin Only)
+                  {t("purgeRunAdminOnly")}
                 </button>
               </div>
             )}
@@ -159,43 +170,43 @@ export function SecurityModal({
 
             <div>
               <div className="mb-2 font-semibold text-[var(--text-primary)]">
-                Audit Log (Admin Only)
+                {t("auditLogAdminOnly")}
               </div>
               {auditError ? (
                 <div className="flex items-center gap-2 rounded-xl border border-[var(--accent-red-border)] bg-[var(--accent-red-soft)] p-3 text-[var(--accent-red)]">
                   <AlertCircle className="h-4 w-4 shrink-0" />
-                  <span>{auditError}</span>
+                  <span><AlertMessage message={auditError} /></span>
                 </div>
               ) : auditEvents.length === 0 ? (
-                <p className="text-[var(--text-muted)]">No audit events recorded yet.</p>
+                <p className="text-[var(--text-muted)]">{t("noAuditEventsRecordedYet")}</p>
               ) : (
                 <div className="max-h-64 overflow-auto rounded-xl border border-[var(--border-default)]">
-                  <table className="w-full text-left font-mono text-[11px]">
+                  <table className="history-table w-full text-left font-mono text-[11px]">
                     <thead className="bg-[var(--bg-sidebar)] text-[var(--text-muted)]">
                       <tr>
-                        <th className="px-3 py-2">Actor</th>
-                        <th className="px-3 py-2">Role</th>
-                        <th className="px-3 py-2">Action</th>
-                        <th className="px-3 py-2">Outcome</th>
-                        <th className="px-3 py-2">Code</th>
+                        <th className="px-3 py-2">{t("actor")}</th>
+                        <th className="px-3 py-2">{t("role")}</th>
+                        <th className="px-3 py-2">{t("action")}</th>
+                        <th className="px-3 py-2">{t("outcome")}</th>
+                        <th className="px-3 py-2">{t("code")}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--border-subtle)] bg-[var(--bg-inset)]">
                       {auditEvents.map((ev) => (
                         <tr key={ev.id}>
-                          <td className="px-3 py-1.5 text-[var(--text-primary)]">
+                          <td data-label={t("actor")} className="px-3 py-1.5 text-[var(--text-primary)]">
                             {ev.actor}
                           </td>
-                          <td className="px-3 py-1.5 text-[var(--accent-info)]">
-                            {ev.role}
+                          <td data-label={t("role")} className="px-3 py-1.5 text-[var(--accent-info)]">
+                            {localLabel(ev.role)}
                           </td>
-                          <td className="px-3 py-1.5 text-[var(--text-primary)]">
+                          <td data-label={t("action")} className="px-3 py-1.5 text-[var(--text-primary)]">
                             {ev.action}
                           </td>
-                          <td className="px-3 py-1.5 text-[var(--text-secondary)]">
-                            {ev.outcome}
+                          <td data-label={t("outcome")} className="px-3 py-1.5 text-[var(--text-secondary)]">
+                            {localLabel(ev.outcome)}
                           </td>
-                          <td className="px-3 py-1.5">{ev.status_code}</td>
+                          <td data-label={t("code")} className="px-3 py-1.5">{ev.status_code}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -206,6 +217,6 @@ export function SecurityModal({
           </div>
         )}
       </div>
-    </div>
+    </dialog>
   );
 }
