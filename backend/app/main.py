@@ -25,6 +25,7 @@ from analyzer.repository_analyzer import (
     analyze_uploaded_zip,
 )
 from app.config import settings
+from app.database import db_get_run_owners, db_update_run_status, db_upsert_run
 from app.security import (
     AuthUser,
     LoginRequest,
@@ -263,6 +264,13 @@ def analyze_repo_endpoint(
     """Clone and statically analyze a public GitHub Python repository."""
     try:
         result = analyze_repository(payload.repo_url)
+        db_upsert_run(
+            run_id=str(result.get("run_id") or ""),
+            owner_username=user.username,
+            repo_name=str(result.get("repo_name") or ""),
+            repo_url=payload.repo_url,
+            status="analyzed",
+        )
         record_audit_event(
             actor=user.username,
             role=user.role,
@@ -287,6 +295,13 @@ def analyze_zip_endpoint(
     """Extract and statically analyze an uploaded project ZIP archive."""
     try:
         result = analyze_uploaded_zip(file.file, file.filename or "project.zip")
+        db_upsert_run(
+            run_id=str(result.get("run_id") or ""),
+            owner_username=user.username,
+            repo_name=str(result.get("repo_name") or ""),
+            repo_url="zip-upload",
+            status="analyzed",
+        )
         record_audit_event(
             actor=user.username,
             role=user.role,
@@ -314,6 +329,10 @@ def prepare_environment_endpoint(
             run_id=payload.run_id,
             approved=payload.approved,
             python_version=payload.python_version,
+        )
+        db_update_run_status(
+            payload.run_id,
+            str(result.get("dependency_installation_status") or "prepared"),
         )
         record_audit_event(
             actor=user.username,
@@ -626,9 +645,26 @@ def download_reproducible_export_zip(
 def get_fixed_repos_history_endpoint(
     user: AuthUser = Depends(require_roles("viewer", "developer", "admin")),
 ) -> dict:
-    """Return history of analyzed, fixed, and verified repositories with links and badges."""
-    _ = user
-    return list_repo_history()
+    """Return per-user history of analyzed, fixed, and verified repositories (admin sees all)."""
+    history = list_repo_history()
+    owners = db_get_run_owners()
+    items = history.get("items") or []
+    filtered = []
+    for item in items:
+        rid = str(item.get("run_id") or "")
+        owner = owners.get(rid)
+        enriched = {**item, "owner_username": owner or "shared"}
+        if user.role == "admin" or owner is None or owner == user.username:
+            filtered.append(enriched)
+    return {
+        **history,
+        "total": len(filtered),
+        "verified_count": sum(
+            1 for i in filtered if i.get("status") == "verified" or i.get("verified")
+        ),
+        "scope": "all" if user.role == "admin" else user.username,
+        "items": filtered,
+    }
 
 
 @app.get("/api/badge/{run_id}.svg", dependencies=[Depends(rate_limit("read"))])

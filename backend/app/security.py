@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field, field_validator
 from ai.groq_assistant import sanitize_logs
 from analyzer.repository_analyzer import WORKSPACE_ROOT
 from app.config import settings
+from app.database import db_list_users, db_upsert_user
 
 Role = Literal["viewer", "developer", "admin"]
 VALID_ROLES: tuple[str, ...] = ("viewer", "developer", "admin")
@@ -186,32 +187,52 @@ def _registered_users_path() -> Path:
 
 
 def _load_registered_users() -> dict[str, UserAccount]:
-    path = _registered_users_path()
-    if not path.is_file():
-        return {}
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {}
-    if not isinstance(raw, dict):
-        return {}
-
     loaded: dict[str, UserAccount] = {}
-    for uname, info in raw.items():
-        if not isinstance(info, dict):
-            continue
-        role = str(info.get("role") or "").strip().lower()
-        pw_hash = str(info.get("password_hash") or "")
-        if role not in ("viewer", "developer") or not pw_hash.startswith("scrypt$"):
-            continue
-        clean_name = str(uname).strip().lower()
-        loaded[clean_name] = UserAccount(
-            username=clean_name,
-            role=role,  # type: ignore[arg-type]
-            display_name=str(info.get("display_name") or clean_name),
-            password_hash=pw_hash,
-            permissions=_ROLE_PERMISSIONS[role],  # type: ignore[index]
-        )
+
+    # 1. Load persistent users from SQLite database first
+    try:
+        for row in db_list_users():
+            role = str(row.get("role") or "").strip().lower()
+            pw_hash = str(row.get("password_hash") or "")
+            if role not in ("viewer", "developer") or not pw_hash.startswith("scrypt$"):
+                continue
+            clean_name = str(row.get("username") or "").strip().lower()
+            if not clean_name:
+                continue
+            loaded[clean_name] = UserAccount(
+                username=clean_name,
+                role=role,  # type: ignore[arg-type]
+                display_name=str(row.get("display_name") or clean_name),
+                password_hash=pw_hash,
+                permissions=_ROLE_PERMISSIONS[role],  # type: ignore[index]
+            )
+    except Exception:
+        pass
+
+    # 2. Also merge any legacy users.json entries
+    path = _registered_users_path()
+    if path.is_file():
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            raw = {}
+        if isinstance(raw, dict):
+            for uname, info in raw.items():
+                if not isinstance(info, dict):
+                    continue
+                role = str(info.get("role") or "").strip().lower()
+                pw_hash = str(info.get("password_hash") or "")
+                if role not in ("viewer", "developer") or not pw_hash.startswith("scrypt$"):
+                    continue
+                clean_name = str(uname).strip().lower()
+                if clean_name not in loaded:
+                    loaded[clean_name] = UserAccount(
+                        username=clean_name,
+                        role=role,  # type: ignore[arg-type]
+                        display_name=str(info.get("display_name") or clean_name),
+                        password_hash=pw_hash,
+                        permissions=_ROLE_PERMISSIONS[role],  # type: ignore[index]
+                    )
     return loaded
 
 
@@ -262,6 +283,13 @@ def register_user(
             "created_at_utc": datetime.now(timezone.utc).isoformat(),
         }
         path.write_text(json.dumps(raw, indent=2), encoding="utf-8")
+        db_upsert_user(
+            username=cleaned,
+            role=role,
+            display_name=display,
+            password_hash=pw_hash,
+            is_protected=True,
+        )
 
     return {
         "username": cleaned,

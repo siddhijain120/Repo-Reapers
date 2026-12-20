@@ -25,8 +25,8 @@ export function AuthPages({
   const isRegister = mode === "register";
 
   // Sign-In state (never pre-fill or hardcode passwords)
-  const [selectedRoleOption, setSelectedRoleOption] = useState("developer");
-  const [loginUsername, setLoginUsername] = useState("developer");
+  const [selectedRoleOption, setSelectedRoleOption] = useState("user");
+  const [loginUsername, setLoginUsername] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
 
   // Register state
@@ -42,10 +42,10 @@ export function AuthPages({
     setSelectedRoleOption(value);
     setError("");
     setLoginPassword("");
-    if (value === "custom") {
-      setLoginUsername("");
+    if (value === "admin") {
+      setLoginUsername("admin");
     } else {
-      setLoginUsername(value);
+      setLoginUsername("");
     }
   };
 
@@ -206,28 +206,6 @@ export function AuthPages({
 
                 <div>
                   <label
-                    htmlFor="reg-role"
-                    className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
-                  >
-                    {t("role")}
-                  </label>
-                  <select
-                    id="reg-role"
-                    value={regRole}
-                    onChange={(e) => setRegRole(e.target.value)}
-                    className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] px-3 py-2.5 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-lime)] focus:outline-none"
-                  >
-                    <option value="developer">
-                      {t("developerAnalyzeDockerAIExport")}
-                    </option>
-                    <option value="viewer">
-                      {t("viewerReadOnlyReportsHistory")}
-                    </option>
-                  </select>
-                </div>
-
-                <div>
-                  <label
                     htmlFor="reg-password"
                     className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
                   >
@@ -253,7 +231,7 @@ export function AuthPages({
                     htmlFor="login-role-select"
                     className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
                   >
-                    {t("selectRoleAccount")}
+                    Account Type
                   </label>
                   <select
                     id="login-role-select"
@@ -261,22 +239,16 @@ export function AuthPages({
                     onChange={(e) => handleRoleDropdownChange(e.target.value)}
                     className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] px-3 py-2.5 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-lime)] focus:outline-none"
                   >
-                    <option value="developer">
-                      {t("developerAnalyzeDockerAIExport84")}
+                    <option value="user">
+                      User — Analyze, Fix &amp; View Own History
                     </option>
                     <option value="admin">
-                      {t("adminFullAccessAuditLogPurge")}
-                    </option>
-                    <option value="viewer">
-                      {t("viewerReadOnlyHistoryReports")}
-                    </option>
-                    <option value="custom">
-                      {t("registeredUsernameCustomAccount")}
+                      Admin — Full System &amp; All Users&apos; History
                     </option>
                   </select>
                 </div>
 
-                {selectedRoleOption === "custom" && (
+                {selectedRoleOption !== "admin" && (
                   <div>
                     <label
                       htmlFor="login-username"
@@ -291,7 +263,7 @@ export function AuthPages({
                         type="text"
                         value={loginUsername}
                         onChange={(e) => setLoginUsername(e.target.value)}
-                        placeholder={t("enterRegisteredUsername")}
+                        placeholder="Enter your username (e.g. developer or prasanna)"
                         className="w-full rounded-xl border border-[var(--border-default)] bg-[var(--bg-inset)] py-2 pl-9 pr-3 font-mono text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-lime)] focus:outline-none"
                       />
                     </div>

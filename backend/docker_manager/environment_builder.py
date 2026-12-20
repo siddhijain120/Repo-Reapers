@@ -9,6 +9,7 @@ Security properties:
 """
 
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -88,6 +89,28 @@ def _prepare_build_context(repo_dir: Path, build_context_dir: Path, base_image: 
     return dockerfile_path
 
 
+def connect_docker_client(timeout: int = 30) -> docker.DockerClient:
+    """Connect to Docker Engine, falling back to Windows Docker Desktop pipe if needed."""
+    try:
+        client = docker.from_env(timeout=timeout)
+        client.ping()
+        return client
+    except DockerException as primary_exc:
+        if os.name == "nt" and "CreateFile" in str(primary_exc):
+            try:
+                client = docker.DockerClient(
+                    base_url="npipe:////./pipe/dockerDesktopLinuxEngine",
+                    timeout=timeout,
+                )
+                client.ping()
+                return client
+            except DockerException:
+                pass
+        raise DockerUnavailableError(
+            f"Docker Engine is not reachable: {primary_exc}"
+        ) from primary_exc
+
+
 def prepare_and_install_environment(
     run_id: str,
     approved: bool,
@@ -124,16 +147,8 @@ def prepare_and_install_environment(
     final_repo = f"envix-env-{run_id}"
 
     logs: list[str] = []
-    client = None
+    client = connect_docker_client(timeout=BUILD_TIMEOUT_SECONDS)
     container = None
-
-    try:
-        client = docker.from_env(timeout=BUILD_TIMEOUT_SECONDS)
-        client.ping()
-    except DockerException as exc:
-        raise DockerUnavailableError(
-            f"Docker Engine is not reachable: {exc}"
-        ) from exc
 
     try:
         generated_dockerfile = _prepare_build_context(repo_dir, build_context_dir, selected_image)

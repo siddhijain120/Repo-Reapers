@@ -42,7 +42,12 @@ export default function App() {
   const [authSessionUser, setAuthSessionUser] = useState(() => getStoredAuth().user);
   const [securityModalOpen, setSecurityModalOpen] = useState(false);
   const [preferences, setPreferences] = useState(() => loadPreferences());
-  const [history, setHistory] = useState(() => loadRunHistory());
+  const activeUsername = authSessionUser?.username || profile?.username || "guest";
+  const [history, setHistory] = useState(() => loadRunHistory(activeUsername));
+
+  useEffect(() => {
+    setHistory(loadRunHistory(activeUsername));
+  }, [activeUsername]);
 
   // Surface view: "landing" | "signin" | "register" | "workspace"
   const [surface, setSurface] = useState("landing");
@@ -162,9 +167,12 @@ export default function App() {
     setRecoveryAttempts([]);
   }, []);
 
-  const recordRunInHistory = useCallback((patch) => {
-    setHistory(upsertRunHistory(patch));
-  }, []);
+  const recordRunInHistory = useCallback(
+    (patch) => {
+      setHistory(upsertRunHistory(patch, activeUsername));
+    },
+    [activeUsername]
+  );
 
   const runAutomatedPipeline = useCallback(
     async (data, options) => {

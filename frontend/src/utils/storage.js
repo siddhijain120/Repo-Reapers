@@ -54,9 +54,14 @@ export function saveProfile(profile) {
   }
 }
 
-export function loadRunHistory() {
+function getHistoryKey(username = "guest") {
+  const clean = String(username || "guest").trim().toLowerCase() || "guest";
+  return `${HISTORY_KEY}:${clean}`;
+}
+
+export function loadRunHistory(username = "guest") {
   try {
-    const raw = localStorage.getItem(HISTORY_KEY);
+    const raw = localStorage.getItem(getHistoryKey(username));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -65,17 +70,20 @@ export function loadRunHistory() {
   }
 }
 
-export function saveRunHistory(entries) {
+export function saveRunHistory(entries, username = "guest") {
   try {
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(entries.slice(0, 50)));
+    localStorage.setItem(
+      getHistoryKey(username),
+      JSON.stringify(entries.slice(0, 50))
+    );
   } catch {
     // Ignore storage errors
   }
 }
 
-export function upsertRunHistory(entry) {
-  if (!entry || !entry.runId) return loadRunHistory();
-  const current = loadRunHistory();
+export function upsertRunHistory(entry, username = "guest") {
+  if (!entry || !entry.runId) return loadRunHistory(username);
+  const current = loadRunHistory(username);
   const existingIdx = current.findIndex((item) => item.runId === entry.runId);
   let next;
   if (existingIdx >= 0) {
@@ -84,13 +92,13 @@ export function upsertRunHistory(entry) {
   } else {
     next = [entry, ...current];
   }
-  saveRunHistory(next);
+  saveRunHistory(next, username);
   return next;
 }
 
-export function clearRunHistory() {
+export function clearRunHistory(username = "guest") {
   try {
-    localStorage.removeItem(HISTORY_KEY);
+    localStorage.removeItem(getHistoryKey(username));
   } catch {
     // Ignore storage errors
   }

@@ -22,6 +22,7 @@ from docker_manager.environment_builder import (
     DockerUnavailableError,
     WorkspaceNotFoundError,
     _validate_run_id,
+    connect_docker_client,
 )
 
 MIN_TIMEOUT_SECONDS = 5
@@ -97,16 +98,8 @@ def execute_in_container(
         # Fall back to prep image if dependency install failed but base prep image exists
         image_id = f"envix-prep-{run_id}:latest"
 
-    client = None
+    client = connect_docker_client(timeout=bounded_timeout + 10)
     container = None
-
-    try:
-        client = docker.from_env(timeout=bounded_timeout + 10)
-        client.ping()
-    except DockerException as exc:
-        raise DockerUnavailableError(
-            f"Docker Engine is not reachable: {exc}"
-        ) from exc
 
     start_time = time.monotonic()
     timed_out = False
